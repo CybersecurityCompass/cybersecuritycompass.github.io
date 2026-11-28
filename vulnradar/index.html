@@ -20,9 +20,10 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15p
   background-size:32px 32px,32px 32px,auto;background-attachment:fixed;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 96px}
 .wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
-header{display:grid;gap:8px;border-bottom:1px solid var(--line);padding-bottom:18px}
+header{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border-bottom:1px solid var(--line);padding-bottom:18px}
 .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .eyebrow b{color:var(--accent);font-weight:500}
+.eyebrow a{text-decoration:none}.eyebrow a:hover b{text-decoration:underline;text-underline-offset:3px}
 h1{font-family:var(--display);font-weight:800;font-size:clamp(22px,3.4vw,38px);line-height:1.1;margin:0;text-wrap:balance;letter-spacing:.02em;text-transform:uppercase;color:var(--accent);text-shadow:0 0 24px rgba(79,179,255,.35)}
 h1 span{color:var(--ink);text-shadow:none}
 .lede{color:var(--muted);max-width:none;margin:0;font-size:14.5px}
@@ -124,6 +125,11 @@ aside{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:grid
 .verdict p{margin:0;font-size:13.5px;color:var(--muted)}
 .range{font-family:var(--mono);font-size:11.5px;color:var(--unk)}
 .radar svg{width:100%;height:auto;display:block;filter:drop-shadow(0 0 10px rgba(79,179,255,.18))}
+.card.radar.big{margin-top:20px}
+.card.radar.big .bt{text-transform:none;letter-spacing:.04em;font-size:16px;color:var(--ink);font-weight:700;margin:0 0 6px}
+.card.radar.big .bigsvg{width:100%;max-width:720px;margin:6px auto 0;justify-self:center}
+.card.radar.big .legend{justify-content:center}
+@media (max-width:1060px){.card.radar.big{display:none}}
 
 .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px;background:var(--accent)}
 .legend i.d{background:none;border-top:2px dashed var(--unk);height:0}
@@ -350,9 +356,9 @@ aside{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:grid
 
 <div class="wrap">
   <header>
-    <div class="eyebrow"><b>Cybersecurity Compass</b> · Vulnpocalypse // Six dimensions // VulnOps</div>
+    <div class="eyebrow"><a href="https://cybersecuritycompass.github.io/"><b>Cybersecurity Compass</b></a> · Vulnpocalypse // Six dimensions // VulnOps</div>
     <h1>Anything2Shell <span>is a name.</span><br>Exposure <span>is the priority.</span></h1>
-    <p class="lede">This tool is based on the article <em>Vulnerability Prioritization in the Age of the Vulnpocalypse: Avoiding the Anything2Shell Hype</em>. It is a helper to organize the manual work of prioritization, not a platform that calculates cyber risk for you. Start with your own exposure, then understand the vulnerability, then decide. Six dimensions in the order of the <a href="https://cybersecuritycompass.github.io/crml/">Cyber Risk Management Lifecycle (CRML)</a>, each with a scope for your organization and for your third parties. The CRML is a continuous cycle, not a one time review, and this assessment is only one turn of it. Answer with evidence, not opinion. Every “Unknown” is treated as exposed, and the dashed line shows how much of your result depends on what you have not confirmed yet.</p>
+    <p class="lede">This tool is based on the article <em>Vulnerability Management in the Age of the Vulnpocalypse: Beyond the Anything2Shell and Anything2Root Hype</em>. It is a helper to organize the manual work of prioritization, not a platform that calculates cyber risk for you. Start with your own exposure, then understand the vulnerability, then decide. Six dimensions in the order of the <a href="https://cybersecuritycompass.github.io/crml/">Cyber Risk Management Lifecycle (CRML)</a>, each with a scope for your organization and for your third parties. The CRML is a continuous cycle, not a one time review, and this assessment is only one turn of it. Answer with evidence, not opinion. Every “Unknown” is treated as exposed, and the dashed line shows how much of your result depends on what you have not confirmed yet.</p>
   </header>
 
       <section class="card dates top" aria-label="Assessment dates">
@@ -396,6 +402,7 @@ aside{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:grid
     <section aria-label="Self assessment">
       <div class="tabs" role="tablist" id="tabs"></div>
       <div id="panel"></div>
+      <div class="card radar big" id="bigRadar" aria-label="Cyber Risk Profile, large view"></div>
     </section>
 
     <aside id="results" aria-label="Results">
@@ -427,7 +434,8 @@ aside{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:grid
     </aside>
   </div>
 
-  <p class="foot">Built on the six dimension framework from the article <em>Vulnerability Prioritization in the Age of the Vulnpocalypse: Avoiding the Anything2Shell Hype</em>. Its five outcomes extend <a href="https://cybersecuritycompass.github.io/cisabod2604/">CISA BOD 26-04</a> to the cases where no patch arrives in time. This is a static tool. The score supports judgment, it does not replace it. A full picture needs a Cyber Risk Index (CRI) with a documented methodology, fed by your own asset, threat and business data in real time. Your answers stay in this browser.</p>
+  <p class="foot">Built on the six dimension framework from the article <em>Vulnerability Management in the Age of the Vulnpocalypse: Beyond the Anything2Shell and Anything2Root Hype</em>. Its five outcomes extend <a href="https://cybersecuritycompass.github.io/cisabod2604/">CISA BOD 26-04</a> to the cases where no patch arrives in time. This is a static tool. The score supports judgment, it does not replace it. A full picture needs a Cyber Risk Index (CRI) with a documented methodology, fed by your own asset, threat and business data in real time. Your answers stay in this browser.</p>
+<p class="foot">References: <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA Known Exploited Vulnerabilities (KEV) Catalog</a> · <a href="https://cybersecuritycompass.github.io/cisabod2604/">CISA BOD 26-04 and the outcomes beyond it</a> · <a href="https://cybersecuritycompass.github.io/crml/">Cyber Risk Management Lifecycle (CRML)</a> · <a href="https://csrc.nist.gov/pubs/sp/800/30/r1/final">NIST SP 800-30 Rev. 1, Guide for Conducting Risk Assessments</a> · <a href="https://csrc.nist.gov/pubs/sp/800/60/v1/r1/final">NIST SP 800-60 Vol. 1 Rev. 1, Guide for Mapping Types of Information and Information Systems to Security Categories</a> · <a href="https://csrc.nist.gov/pubs/sp/800/40/r4/final">NIST SP 800-40 Rev. 4, Guide to Enterprise Patch Management Planning</a></p>
 </div>
 
 <div class="mbar" aria-hidden="true">
@@ -547,8 +555,8 @@ const DEC={org:[["k_bak","Have we verified backups and a recovery plan for the a
 (()=>{const by=id=>DIMS.find(d=>d.id===id);
   const d3=by("d3"),d5=by("d5");
   const it=d3.blocks[0].items,pick=ids=>ids.map(id=>it.find(i=>i[0]===id));
-  const inv=pick(["d3b","d3d","d3e","d3f"]).map(i=>i[0]==="d3b"?["d3b","Is it embedded in products, appliances, container images or cloud services that we run?"]:i)
-    .concat([["d3g","Is each affected asset valued and mapped to the business service it supports?"]]);
+  const inv=[["d0a","Do we run the affected technology anywhere, directly or embedded in something we use?"]].concat(pick(["d3b","d3d","d3e","d3f"])).map(i=>i[0]==="d3b"?["d3b","Is it embedded in products, appliances, container images or cloud services that we run?"]:i)
+    .concat([["d3g","Is each affected asset valued and mapped to the business service it supports?"]]).map(i=>i);
   d3.blocks=[{items:pick(["d3a","d3c"]).concat([["d4h","Is the component embedded in other products, distributions or cloud services, so one exploit reaches many targets?"],["d3h","Does it affect downstream vendors or software supply chains?"]])}];
   const tpi=d3.tp;d3.tp=tpi.filter(i=>i[0]==="tp3d");
   d5.tp=["t1","tp3c","tp3e","t5","t4"].map(id=>tpi.find(i=>i[0]===id)).concat(d5.tp);
@@ -590,9 +598,7 @@ const PATCH=[
  ["mitigation","Vendor workaround or mitigation only","Workaround only","No fix yet"],
  ["vendor","Fix depends on a vendor product we cannot update","Waiting on vendor","No fix yet"],
  ["punknown","Patch status unknown","Status unknown","No fix yet"],
- ["never","No patch will ever come: end of life or abandoned","Will never come","No fix ever"],
- ["unknown","Not sure we are affected","Not sure affected","Other"],
- ["none","Not affected","Not affected","Other"]];
+ ["never","No patch will ever come: end of life or abandoned","Will never come","No fix ever"]];
 const PSHORT={avail:"All versions",legacy:"Supported versions only",backport:"Newer version only",notyet:"Announced",mitigation:"Workaround only",vendor:"Waiting on vendor",punknown:"Unknown",never:"Never",unknown:"Not sure affected",none:"Not affected"};
 /* Coverage weights reflect where the risk sits: patching the critical assets first removes most of it, missing them leaves most of it. */
 const APPLY=[["all","All affected systems, verified","All systems, verified",1],["allnv","All systems, not yet verified","All, not verified",.833],["crit","Partial: critical assets patched, others pending","Partial, critical done",.7],["critmiss","Partial: critical assets still missing","Critical assets missing",.25],["none","None yet","None yet",0],["unk","Unknown","Unknown",0]];
@@ -622,31 +628,35 @@ const pShort=id=>(PATCH.find(p=>p[0]===id)||[0,"Not set","Not set"])[2];
 const NOFIX=["notyet","mitigation","vendor","punknown","never"];
 const noFix=()=>NOFIX.includes(state.patch)||(["legacy","backport"].includes(state.patch)&&(state.legacy==="nopatch"||(TMODE==="worst"&&(state.legacy==="unk"||!state.legacy))))||(!state.patch&&TMODE==="worst");
 /* Third party patch status per scenario: [application scope, legacy status] for the third party systems that connect to us or handle our data. */
-const PTPF={php:["critmiss","nopatch"],phpfleet:["crit","vp"],react:["unk",""],brotli:["","unk"],frag:["allnv",""],pan:["crit","unk"],forti:["crit",""],vpn:["none","none"],low:["all",""],
+const PTPF={log4:["unk",""],cvsslab:["",""],idp:["unk",""],saas:["","unk"],blind:["unk","unk"],php:["critmiss","nopatch"],phpfleet:["crit","vp"],react:["unk",""],brotli:["","unk"],frag:["allnv",""],pan:["crit","unk"],forti:["crit",""],vpn:["none","none"],low:["all",""],
  pv1:["all",""],pv2:["crit",""],pv3:["critmiss",""],pv6:["all","patched"],pv7:["crit","comp"],pv8:["crit","vp"],pv9:["critmiss","nopatch"],pv10:["all","decom"],pv11:["none","nopatch"],pv12:["unk","unk"]};
 const PTPF_DEF={avail:["crit",""],legacy:["critmiss","nopatch"],backport:["crit","unk"],notyet:["","unk"],vendor:["","unk"],punknown:["","unk"],mitigation:["none","unk"]};
-const PFACET={vpn:["all","none"],brotli:["","unk"],php:["none","vp"],phpfleet:["crit","none"],react:["all",""],frag:["crit",""],pan:["critmiss","unk"],forti:["all",""],low:["all",""],pv1:["all",""],pv4:["none",""],pv5:["unk",""],pv6:["crit","vp"]};
+const PFACET={log4:["unk",""],cvsslab:["crit",""],idp:["none",""],saas:["","none"],blind:["unk","unk"],vpn:["all","none"],brotli:["","unk"],php:["none","vp"],phpfleet:["crit","none"],react:["all",""],frag:["crit",""],pan:["critmiss","unk"],forti:["all",""],low:["all",""],pv1:["all",""],pv4:["none",""],pv5:["unk",""],pv6:["crit","vp"]};
 const PRESETS={
- php:{name:"PHP2Shell (CVE-2026-109618)",asset:"Legacy payroll approval portal, PHP 7.4",patch:"legacy",a:{
+ php:{name:"PHP2Shell (CVE-2026-109618)",asset:"Legacy payroll approval portal, PHP 7.4",patch:"legacy",a:{d0a:"y",
   d1a:"y",d1b:"y",d1c:"p",d1d:"y",d1e:"p",d1f:"y",d1g:"y",d2a:"y",d2b:"y",d2c:"y",d2d:"y",d2e:"n",
-  d3a:"y",d3b:"y",d3c:"y",d3d:"p",d3e:"u",d3f:"n",t1:"u",t2:"y",t3:"u",t4:"n",t5:"u",t6:"n",t7:"p",
+  d3a:"y",d3b:"y",d3c:"y",d3d:"p",d3e:"u",d3f:"n",t1:"u",t2:"y",t3:"u",t4:"n",t5:"u",t6:"n",t7:"y",
   d4a:"y",d4b:"y",d4c:"y",d4d:"u",d4e:"y",d4f:"y",d4g:"y",
-  d5a:"y",d5b:"p",d5c:"y",d5d:"y",d5e:"p",d5f:"n",s1:"n",s2:"u",s3:"x",s4:"x",s5:"x",w1:"p",w2:"y",w3:"y",w4:"n",w5:"u",w6:"n",
+  d5a:"y",d5b:"p",d5c:"u",d5d:"u",d5e:"u",d5f:"n",s1:"n",s2:"u",s3:"x",s4:"x",s5:"x",w1:"p",w2:"y",w3:"y",w4:"n",w5:"u",w6:"n",
   d6a:"y",d6b:"y",d6c:"p",d6d:"y",d6e:"n",d6f:"y",d6g:"p",d6h:"n",d6i:"p"}},
- phpfleet:{name:"PHP2Shell (CVE-2026-109618 and CVE-2026-109619)",asset:"Supported PHP 8 web fleet and third party hosting",patch:"legacy",a:{d1a:"y",d1b:"y",d1c:"p",d1d:"y",d1e:"p",d1f:"y",d1g:"y",d2a:"y",d2b:"y",d2c:"y",d2d:"y",d2e:"n",d3a:"y",d3b:"y",d3c:"y",d3d:"y",d3e:"p",d3f:"p",t1:"y",t2:"y",t3:"p",t4:"n",t5:"u",t6:"p",t7:"y",d4a:"y",d4b:"y",d4c:"y",d4d:"u",d4e:"y",d4f:"y",d4g:"y",d5a:"y",d5b:"p",d5c:"y",d5d:"p",d5e:"p",d5f:"p",s1:"n",s2:"u",s3:"x",s4:"x",s5:"x",w1:"y",w2:"y",w3:"y",w4:"n",w5:"n",w6:"n",d6a:"y",d6b:"y",d6c:"y",d6d:"n",d6e:"n",d6f:"p",d6g:"y",d6h:"y",d6i:"p"}},
- log4:{name:"Log4Shell (CVE-2021-44228)",asset:"Java services across the estate, including vendor appliances",patch:"unknown",a:{d1a:"y",d1b:"y",d1c:"y",d1d:"y",d1e:"p",d1f:"y",d1g:"x",d2a:"y",d2b:"y",d2c:"y",d2d:"p",d2e:"u",d3a:"y",d3b:"y",d3c:"y",d3d:"y",d3e:"u",d3f:"p",t1:"y",t2:"y",t3:"u",t4:"n",t5:"u",t6:"n",t7:"p",d4a:"y",d4b:"y",d4c:"y",d4d:"y",d4e:"y",d4f:"p",d4g:"y",d5a:"y",d5b:"p",d5c:"y",d5d:"y",d5e:"p",d5f:"p",s1:"u",s2:"u",s3:"u",s4:"n",s5:"p",w1:"y",w2:"y",w3:"y",w4:"u",w5:"n",w6:"u",d6a:"y",d6b:"y",d6c:"y",d6d:"p",d6e:"y",d6f:"y",d6g:"y",d6h:"n",d6i:"p"}},
- react:{name:"React2Shell (CVE-2025-55182)",asset:"Customer portal built on React Server Components",patch:"avail",a:{d1a:"y",d1b:"y",d1c:"y",d1d:"y",d1e:"p",d1f:"p",d1g:"x",d2a:"y",d2b:"y",d2c:"y",d2d:"y",d2e:"n",d3a:"y",d3b:"y",d3c:"y",d3d:"p",d3e:"u",d3f:"y",t1:"u",t2:"p",t3:"n",t4:"n",t5:"u",t6:"n",t7:"y",d4a:"y",d4b:"y",d4c:"y",d4d:"u",d4e:"y",d4f:"y",d4g:"y",d5a:"y",d5b:"p",d5c:"y",d5d:"p",d5e:"p",d5f:"p",s1:"n",s2:"n",s3:"x",s4:"x",s5:"x",w1:"y",w2:"y",w3:"y",w4:"n",w5:"u",w6:"n",d6a:"y",d6b:"y",d6c:"n",d6d:"n",d6e:"n",d6f:"p",d6g:"p",d6h:"y",d6i:"y"}},
- brotli:{name:"Node2Shell, also HTTP2Shell (CVE-2026-111497)",asset:"Node.js APIs, Envoy service mesh and Python HTTP clients",patch:"vendor",a:{d1a:"y",d1b:"y",d1c:"n",d1d:"y",d1e:"n",d1f:"n",d1g:"y",d2a:"y",d2b:"y",d2c:"y",d2d:"y",d2e:"u",d3a:"y",d3b:"y",d3c:"y",d3d:"y",d3e:"u",d3f:"p",t1:"u",t2:"y",t3:"y",t4:"n",t5:"u",t6:"n",t7:"p",d4a:"y",d4b:"p",d4c:"u",d4d:"u",d4e:"p",d4f:"y",d4g:"y",d5a:"y",d5b:"p",d5c:"p",d5d:"p",d5e:"u",d5f:"n",s1:"u",s2:"u",s3:"u",s4:"n",s5:"p",w1:"y",w2:"y",w3:"y",w4:"u",w5:"y",w6:"y",d6a:"y",d6b:"p",d6c:"y",d6d:"p",d6e:"u",d6f:"y",d6g:"p",d6h:"n",d6i:"n"}},
- frag:{name:"Fragnesia (CVE-2026-46300), chained after PHP2Shell",asset:"Linux web servers and container hosts",patch:"avail",a:{d1a:"n",d1b:"y",d1c:"y",d1d:"n",d1e:"y",d1f:"n",d1g:"x",d2a:"y",d2b:"y",d2c:"y",d2d:"n",d2e:"u",d3a:"y",d3b:"y",d3c:"p",d3d:"y",d3e:"u",d3f:"p",t1:"u",t2:"p",t3:"n",t4:"n",t5:"u",t6:"n",t7:"p",d4a:"y",d4b:"y",d4c:"n",d4d:"u",d4e:"p",d4f:"y",d4g:"y",d5a:"p",d5b:"y",d5c:"y",d5d:"y",d5e:"p",d5f:"p",s1:"u",s2:"u",s3:"x",s4:"x",s5:"x",w1:"y",w2:"p",w3:"n",w4:"u",w5:"u",w6:"y",d6a:"y",d6b:"y",d6c:"y",d6d:"p",d6e:"u",d6f:"y",d6g:"y",d6h:"n",d6i:"p"}},
- pan:{name:"PAN-OS management interface RCE (CVE-2026-0322)",asset:"Perimeter firewalls and Panorama",patch:"legacy",a:{d1a:"n",d1b:"y",d1c:"y",d1d:"y",d1e:"y",d1f:"p",d1g:"x",d2a:"y",d2b:"y",d2c:"p",d2d:"p",d2e:"u",d3a:"y",d3b:"n",d3c:"p",d3d:"y",d3e:"n",d3f:"p",t1:"u",t2:"y",t3:"n",t4:"n",t5:"u",t6:"p",t7:"p",d4a:"p",d4b:"n",d4c:"y",d4d:"u",d4e:"p",d4f:"p",d4g:"p",d5a:"p",d5b:"y",d5c:"y",d5d:"y",d5e:"y",d5f:"n",s1:"y",s2:"u",s3:"p",s4:"n",s5:"p",w1:"p",w2:"n",w3:"n",w4:"n",w5:"n",w6:"n",d6a:"y",d6b:"y",d6c:"y",d6d:"u",d6e:"y",d6f:"y",d6g:"p",d6h:"y",d6i:"p"}},
- forti:{name:"FortiCloud SSO authentication bypass (CVE-2026-24858)",asset:"FortiGate edge firewalls, FortiManager and FortiAnalyzer",patch:"avail",a:{d1a:"y",d1b:"y",d1c:"y",d1d:"n",d1e:"y",d1f:"y",d1g:"x",d2a:"p",d2b:"p",d2c:"p",d2d:"y",d2e:"u",d3a:"y",d3b:"n",d3c:"y",d3d:"y",d3e:"n",d3f:"p",t1:"y",t2:"y",t3:"y",t4:"n",t5:"u",t6:"p",t7:"p",d4a:"y",d4b:"p",d4c:"y",d4d:"u",d4e:"y",d4f:"p",d4g:"y",d5a:"y",d5b:"y",d5c:"y",d5d:"y",d5e:"y",d5f:"p",s1:"y",s2:"u",s3:"y",s4:"p",s5:"p",w1:"n",w2:"n",w3:"n",w4:"u",w5:"n",w6:"n",d6a:"y",d6b:"y",d6c:"y",d6d:"n",d6e:"y",d6f:"p",d6g:"p",d6h:"y",d6i:"p"}},
- vpn:{name:"VPN gateway pre authentication zero day",asset:"Remote access VPN cluster, internet edge",patch:"mitigation",a:{
+ phpfleet:{name:"PHP2Shell (CVE-2026-109618 and CVE-2026-109619)",asset:"Supported PHP 8 web fleet and third party hosting",patch:"legacy",a:{d0a:"y",d1a:"y",d1b:"y",d1c:"p",d1d:"y",d1e:"p",d1f:"y",d1g:"y",d2a:"y",d2b:"y",d2c:"y",d2d:"y",d2e:"n",d3a:"y",d3b:"y",d3c:"y",d3d:"y",d3e:"p",d3f:"p",t1:"y",t2:"y",t3:"p",t4:"n",t5:"u",t6:"p",t7:"y",d4a:"y",d4b:"y",d4c:"y",d4d:"u",d4e:"y",d4f:"y",d4g:"y",d5a:"y",d5b:"p",d5c:"y",d5d:"p",d5e:"p",d5f:"p",s1:"n",s2:"u",s3:"x",s4:"x",s5:"x",w1:"y",w2:"y",w3:"y",w4:"n",w5:"n",w6:"n",d6a:"y",d6b:"y",d6c:"y",d6d:"n",d6e:"n",d6f:"p",d6g:"y",d6h:"y",d6i:"p"}},
+ log4:{name:"Log4Shell (CVE-2021-44228)",asset:"Java services across the estate, including vendor appliances",patch:"avail",a:{d0a:"u",d1a:"y",d1b:"y",d1c:"y",d1d:"y",d1e:"p",d1f:"y",d1g:"x",d2a:"y",d2b:"y",d2c:"y",d2d:"p",d2e:"u",d3a:"y",d3b:"y",d3c:"y",d3d:"y",d3e:"u",d3f:"p",t1:"y",t2:"y",t3:"u",t4:"n",t5:"u",t6:"n",t7:"p",d4a:"y",d4b:"y",d4c:"y",d4d:"y",d4e:"y",d4f:"p",d4g:"y",d5a:"y",d5b:"p",d5c:"y",d5d:"y",d5e:"p",d5f:"p",s1:"u",s2:"u",s3:"u",s4:"n",s5:"p",w1:"y",w2:"y",w3:"y",w4:"u",w5:"n",w6:"u",d6a:"y",d6b:"y",d6c:"y",d6d:"p",d6e:"y",d6f:"y",d6g:"y",d6h:"n",d6i:"p"}},
+ react:{name:"React2Shell (CVE-2025-55182)",asset:"Customer portal built on React Server Components",patch:"avail",a:{d0a:"y",d1a:"y",d1b:"y",d1c:"y",d1d:"y",d1e:"p",d1f:"p",d1g:"x",d2a:"y",d2b:"y",d2c:"y",d2d:"y",d2e:"n",d3a:"y",d3b:"y",d3c:"y",d3d:"p",d3e:"u",d3f:"y",t1:"u",t2:"p",t3:"n",t4:"n",t5:"u",t6:"n",t7:"y",d4a:"y",d4b:"y",d4c:"y",d4d:"u",d4e:"y",d4f:"y",d4g:"y",d5a:"y",d5b:"p",d5c:"y",d5d:"p",d5e:"p",d5f:"p",s1:"n",s2:"n",s3:"x",s4:"x",s5:"x",w1:"y",w2:"y",w3:"y",w4:"n",w5:"u",w6:"n",d6a:"y",d6b:"y",d6c:"n",d6d:"n",d6e:"n",d6f:"p",d6g:"p",d6h:"y",d6i:"y"}},
+ brotli:{name:"Node2Shell, also HTTP2Shell (CVE-2026-111497)",asset:"Node.js APIs, Envoy service mesh and Python HTTP clients",patch:"vendor",a:{d0a:"y",d1a:"y",d1b:"y",d1c:"n",d1d:"y",d1e:"n",d1f:"n",d1g:"y",d2a:"y",d2b:"y",d2c:"y",d2d:"y",d2e:"u",d3a:"y",d3b:"y",d3c:"y",d3d:"y",d3e:"u",d3f:"p",t1:"u",t2:"y",t3:"y",t4:"n",t5:"u",t6:"n",t7:"p",d4a:"y",d4b:"p",d4c:"u",d4d:"u",d4e:"p",d4f:"y",d4g:"y",d5a:"y",d5b:"p",d5c:"p",d5d:"p",d5e:"u",d5f:"n",s1:"u",s2:"u",s3:"u",s4:"n",s5:"p",w1:"y",w2:"y",w3:"y",w4:"u",w5:"y",w6:"y",d6a:"y",d6b:"p",d6c:"y",d6d:"p",d6e:"u",d6f:"y",d6g:"p",d6h:"n",d6i:"n"}},
+ frag:{name:"Fragnesia (CVE-2026-46300), chained after PHP2Shell",asset:"Linux web servers and container hosts",patch:"avail",a:{d0a:"y",d1a:"n",d1b:"y",d1c:"y",d1d:"n",d1e:"y",d1f:"n",d1g:"x",d2a:"y",d2b:"y",d2c:"y",d2d:"n",d2e:"u",d3a:"y",d3b:"y",d3c:"p",d3d:"y",d3e:"u",d3f:"p",t1:"u",t2:"p",t3:"n",t4:"n",t5:"u",t6:"n",t7:"p",d4a:"y",d4b:"y",d4c:"n",d4d:"u",d4e:"p",d4f:"y",d4g:"y",d5a:"p",d5b:"y",d5c:"y",d5d:"y",d5e:"p",d5f:"p",s1:"u",s2:"u",s3:"x",s4:"x",s5:"x",w1:"y",w2:"p",w3:"n",w4:"u",w5:"u",w6:"y",d6a:"y",d6b:"y",d6c:"y",d6d:"p",d6e:"u",d6f:"y",d6g:"y",d6h:"n",d6i:"p"}},
+ pan:{name:"PAN-OS management interface RCE (CVE-2026-0322)",asset:"Perimeter firewalls and Panorama",patch:"legacy",a:{d0a:"y",d1a:"n",d1b:"y",d1c:"y",d1d:"y",d1e:"y",d1f:"p",d1g:"x",d2a:"y",d2b:"y",d2c:"p",d2d:"p",d2e:"u",d3a:"y",d3b:"n",d3c:"p",d3d:"y",d3e:"n",d3f:"p",t1:"u",t2:"y",t3:"n",t4:"n",t5:"u",t6:"p",t7:"p",d4a:"p",d4b:"n",d4c:"y",d4d:"u",d4e:"p",d4f:"p",d4g:"p",d5a:"p",d5b:"y",d5c:"y",d5d:"y",d5e:"y",d5f:"n",s1:"y",s2:"u",s3:"p",s4:"n",s5:"p",w1:"p",w2:"n",w3:"n",w4:"n",w5:"n",w6:"n",d6a:"y",d6b:"y",d6c:"y",d6d:"u",d6e:"y",d6f:"y",d6g:"p",d6h:"y",d6i:"p"}},
+ forti:{name:"FortiCloud SSO authentication bypass (CVE-2026-24858)",asset:"FortiGate edge firewalls, FortiManager and FortiAnalyzer",patch:"avail",a:{d0a:"y",d1a:"y",d1b:"y",d1c:"y",d1d:"n",d1e:"y",d1f:"y",d1g:"x",d2a:"p",d2b:"p",d2c:"p",d2d:"y",d2e:"u",d3a:"y",d3b:"n",d3c:"y",d3d:"y",d3e:"n",d3f:"p",t1:"y",t2:"y",t3:"y",t4:"n",t5:"u",t6:"p",t7:"p",d4a:"y",d4b:"p",d4c:"y",d4d:"u",d4e:"y",d4f:"p",d4g:"y",d5a:"y",d5b:"y",d5c:"y",d5d:"y",d5e:"y",d5f:"p",s1:"y",s2:"u",s3:"y",s4:"p",s5:"p",w1:"n",w2:"n",w3:"n",w4:"u",w5:"n",w6:"n",d6a:"y",d6b:"y",d6c:"y",d6d:"n",d6e:"y",d6f:"p",d6g:"p",d6h:"y",d6i:"p"}},
+ vpn:{name:"VPN gateway pre authentication zero day",asset:"Remote access VPN cluster, internet edge",patch:"mitigation",a:{d0a:"y",
   d1a:"y",d1b:"y",d1c:"y",d1d:"y",d1e:"y",d1f:"y",d1g:"x",d2a:"y",d2b:"y",d2c:"y",d2d:"y",d2e:"u",
   d3a:"y",d3b:"n",d3c:"y",d3d:"n",d3e:"n",d3f:"p",t1:"u",t2:"y",t3:"p",t4:"n",t5:"u",t6:"p",t7:"y",
   d4a:"y",d4b:"p",d4c:"y",d4d:"y",d4e:"y",d4f:"p",d4g:"y",
   d5a:"y",d5b:"y",d5c:"y",d5d:"y",d5e:"y",d5f:"n",s1:"y",s2:"u",s3:"p",s4:"n",s5:"p",w1:"n",w2:"n",w3:"n",w4:"n",w5:"n",w6:"n",
   d6a:"y",d6b:"y",d6c:"y",d6d:"n",d6e:"y",d6f:"y",d6g:"p",d6h:"y",d6i:"p"}},
- low:{name:"Image parsing library, local file read",asset:"Internal reporting batch server",patch:"avail",a:{
+ cvsslab:{name:"Lab orchestration tool RCE (CVSS 9.8)",asset:"Internal build lab orchestration server, segmented",patch:"avail",a:{d0a:"y",d1a:"y",d1b:"y",d1c:"y",d1d:"y",d1e:"p",d1f:"n",d1g:"x",d2a:"y",d2b:"y",d2c:"p",d2d:"p",d2e:"y",d3a:"n",d3c:"n",d4h:"n",d3h:"n",d4a:"y",d4b:"n",d4c:"n",d4d:"n",d4e:"n",d4f:"p",d4g:"p",d3b:"n",d3d:"n",d3e:"n",d3f:"y",d3g:"y",d5a:"n",d5b:"p",d5c:"n",d5d:"n",d5e:"n",d5f:"y",s1:"n",s2:"n",s3:"x",s4:"x",s5:"x",w7:"y",w8:"n",w1:"n",w2:"n",w3:"n",w4:"n",w5:"n",w6:"n",w9:"n",w10:"n",w11:"y",w12:"n",w13:"n",d6a:"n",d6b:"p",d6c:"n",d6e:"n",d6f:"n",d6g:"y",d6h:"y",d6i:"y",t1:"n",tp1a:"n",tp1b:"n",tp1c:"n",tp2a:"n",tp2c:"n",tp2b:"x",tp3c:"n",tp3e:"n",t5:"x",t4:"y",t2:"n",t3:"n",tp5d:"n",tp5e:"y",t7:"y",t8:"n",t6:"y",t9:"y",tp6d:"y",tp3d:"n",tp4a:"n",tp4b:"n",tp4c:"n",r_vpn:"n",r_vph:"n",r_det:"p",r_priv:"y",r_l2:"x",r_feat:"n",r_acl:"y",r_noinet:"x",r_iso:"p",r_decom:"n",r_hunt:"n",r_cred:"n",rt_vp:"x",rt_noinet:"x",rt_iso:"x",rt_decom:"x",rt_scope:"x",rt_susp:"x",rt_cred:"x",rt_mon:"x",rt_hunt:"x",k_bak:"y",k_acc:"n",kt_date:"x",kt_acc:"x"}},
+ idp:{name:"Identity provider admin API authorization flaw (CVSS 6.5)",asset:"Federation server and admin API behind single sign on for every application",patch:"avail",a:{d0a:"y",d1a:"n",d1b:"y",d1c:"y",d1d:"n",d1e:"n",d1f:"y",d1g:"n",d2a:"y",d2b:"y",d2c:"y",d2d:"y",d2e:"n",d3a:"y",d3c:"y",d4h:"p",d3h:"p",d4a:"y",d4b:"y",d4c:"y",d4d:"y",d4e:"p",d4f:"y",d4g:"y",d3b:"n",d3d:"y",d3e:"n",d3f:"y",d3g:"y",d5a:"y",d5b:"y",d5c:"y",d5d:"y",d5e:"y",d5f:"p",s1:"n",s2:"y",s3:"y",s4:"p",s5:"p",w7:"y",w8:"y",w1:"p",w2:"n",w3:"y",w4:"n",w5:"p",w6:"y",w9:"n",w10:"n",w11:"p",w12:"n",w13:"n",d6a:"y",d6b:"y",d6c:"y",d6e:"n",d6f:"y",d6g:"p",d6h:"y",d6i:"y",t1:"p",tp1a:"n",tp1b:"y",tp1c:"p",tp2a:"p",tp2c:"n",tp2b:"u",tp3c:"n",tp3e:"p",t5:"n",t4:"y",t2:"y",t3:"y",tp5d:"y",tp5e:"p",t7:"y",t8:"y",t6:"p",t9:"n",tp6d:"n",tp3d:"y",tp4a:"y",tp4b:"y",tp4c:"n",r_vpn:"n",r_vph:"n",r_det:"p",r_priv:"n",r_l2:"x",r_feat:"n",r_acl:"p",r_noinet:"n",r_iso:"n",r_decom:"n",r_hunt:"n",r_cred:"n",rt_vp:"x",rt_noinet:"x",rt_iso:"n",rt_decom:"n",rt_scope:"y",rt_susp:"n",rt_cred:"p",rt_mon:"y",rt_hunt:"n",k_bak:"y",k_acc:"n",kt_date:"n",kt_acc:"n"}},
+ saas:{name:"Managed file transfer zero day at our payroll provider",asset:"None in our estate. Payroll and HR providers hold our data",patch:"notyet",a:{d0a:"n",d1a:"y",d1b:"y",d1c:"y",d1d:"y",d1e:"p",d1f:"y",d1g:"x",d2a:"y",d2b:"y",d2c:"y",d2d:"y",d2e:"x",d3a:"y",d3c:"y",d4h:"p",d3h:"y",d4a:"y",d4b:"y",d4c:"y",d4d:"y",d4e:"y",d4f:"y",d4g:"y",d3b:"n",d3d:"n",d3e:"n",d3f:"y",d3g:"x",d5a:"n",d5b:"x",d5c:"n",d5d:"n",d5e:"n",d5f:"x",s1:"n",s2:"n",s3:"x",s4:"x",s5:"x",w7:"n",w8:"n",w1:"n",w2:"n",w3:"n",w4:"n",w5:"n",w6:"n",w9:"n",w10:"n",w11:"n",w12:"n",w13:"n",d6a:"n",d6b:"n",d6c:"n",d6e:"n",d6f:"x",d6g:"x",d6h:"x",d6i:"x",t1:"y",tp1a:"y",tp1b:"y",tp1c:"y",tp2a:"y",tp2c:"y",tp2b:"u",tp3c:"n",tp3e:"y",t5:"u",t4:"p",t2:"y",t3:"y",tp5d:"n",tp5e:"n",t7:"p",t8:"y",t6:"n",t9:"n",tp6d:"n",tp3d:"y",tp4a:"y",tp4b:"y",tp4c:"u",r_vpn:"x",r_vph:"x",r_det:"x",r_priv:"x",r_l2:"x",r_feat:"x",r_acl:"x",r_noinet:"x",r_iso:"x",r_decom:"x",r_hunt:"x",r_cred:"y",rt_vp:"x",rt_noinet:"n",rt_iso:"n",rt_decom:"n",rt_scope:"p",rt_susp:"n",rt_cred:"y",rt_mon:"n",rt_hunt:"n",k_bak:"x",k_acc:"x",kt_date:"n",kt_acc:"n"}},
+ blind:{name:"Embedded SSH server flaw across an acquired estate",asset:"Network appliances and Linux hosts from a recent acquisition",patch:"legacy",a:{d0a:"y",d1a:"y",d1b:"y",d1c:"p",d1d:"y",d1e:"y",d1f:"n",d1g:"x",d2a:"y",d2b:"y",d2c:"y",d2d:"u",d2e:"u",d3a:"y",d3c:"y",d4h:"y",d3h:"y",d4a:"y",d4b:"p",d4c:"n",d4d:"u",d4e:"p",d4f:"y",d4g:"y",d3b:"u",d3d:"y",d3e:"y",d3f:"n",d3g:"n",d5a:"u",d5b:"y",d5c:"u",d5d:"u",d5e:"u",d5f:"n",s1:"u",s2:"u",s3:"u",s4:"n",s5:"u",w7:"y",w8:"u",w1:"u",w2:"u",w3:"u",w4:"u",w5:"n",w6:"u",w9:"n",w10:"n",w11:"u",w12:"y",w13:"u",d6a:"u",d6b:"y",d6c:"u",d6e:"u",d6f:"y",d6g:"u",d6h:"n",d6i:"n",t1:"u",tp1a:"u",tp1b:"u",tp1c:"u",tp2a:"u",tp2c:"u",tp2b:"u",tp3c:"u",tp3e:"u",t5:"u",t4:"n",t2:"u",t3:"u",tp5d:"u",tp5e:"n",t7:"p",t8:"u",t6:"n",t9:"n",tp6d:"u",tp3d:"y",tp4a:"p",tp4b:"p",tp4c:"u",r_vpn:"p",r_vph:"n",r_det:"n",r_priv:"n",r_l2:"x",r_feat:"n",r_acl:"n",r_noinet:"n",r_iso:"n",r_decom:"n",r_hunt:"n",r_cred:"n",rt_vp:"n",rt_noinet:"u",rt_iso:"n",rt_decom:"n",rt_scope:"n",rt_susp:"n",rt_cred:"n",rt_mon:"n",rt_hunt:"n",k_bak:"u",k_acc:"n",kt_date:"n",kt_acc:"n"}},
+ low:{name:"Image parsing library, local file read",asset:"Internal reporting batch server",patch:"avail",a:{d0a:"y",
   d1a:"n",d1b:"n",d1c:"p",d1d:"n",d1e:"n",d1f:"n",d1g:"p",d2a:"n",d2b:"n",d2c:"p",d2d:"n",d2e:"y",
   d3a:"p",d3b:"y",d3c:"n",d3d:"n",d3e:"n",d3f:"y",t1:"n",t2:"x",t3:"n",t4:"p",t5:"x",t6:"p",t7:"y",
   d4a:"y",d4b:"n",d4c:"n",d4d:"n",d4e:"n",d4f:"p",d4g:"n",
@@ -655,11 +665,12 @@ const PRESETS={
 };
 const SCN=[["The 2Shell family",[["php","PHP2Shell on a legacy portal"],["phpfleet","PHP2Shell across a supported fleet"],["log4","Log4Shell buried in dependencies"],["react","React2Shell on a customer portal"],["brotli","Node2Shell (Brotli) in runtimes and proxies"],["frag","Fragnesia: from web shell to root"]]],
  ["When the defense is the entry point",[["pan","Palo Alto PAN-OS management RCE"],["forti","Fortinet FortiCloud SSO bypass"],["vpn","Generic zero day on the VPN gateway"]]],
+ ["The challenges behind the score",[["cvsslab","Critical CVSS, contained context"],["idp","Medium CVSS, critical path"],["saas","Not in our estate, inside our provider"],["blind","Inventory blind spot"]]],
  ["Baseline",[["low","Internal library, low exposure"]]]];
 const scnName=k=>{for(const [,it] of SCN)for(const [id,l] of it)if(id===k)return l;return "";};
 /* Every scenario carries its own answers for all dimensions, both scopes and remediation. */
 const PFULL={
- php:{tp1a:"y",tp1b:"y",tp1c:"p",tp2a:"y",tp2c:"p",tp2b:"u",t1:"y",tp3d:"y",tp3c:"p",t5:"u",t4:"n",tp4a:"p",tp4b:"y",tp4c:"u",t2:"y",t3:"p",tp5d:"p",tp5e:"n",t7:"p",t8:"y",t6:"n",t9:"n",tp6d:"p",d3g:"n",d3h:"y",d4h:"y",r_patch:"x",r_vpn:"y",r_vph:"n",r_l2:"x",r_feat:"p",r_noinet:"n",r_iso:"n",r_decom:"n",r_hunt:"p",rt_patch:"u",rt_vp:"n",rt_noinet:"u",rt_iso:"n",rt_decom:"n",rt_scope:"p",rt_susp:"n",rt_cred:"p",rt_mon:"n"},
+ php:{tp1a:"y",tp1b:"y",tp1c:"p",tp2a:"y",tp2c:"p",tp2b:"u",t1:"y",tp3d:"y",tp3c:"n",t5:"u",t4:"n",tp4a:"p",tp4b:"y",tp4c:"u",t2:"y",t3:"p",tp5d:"p",tp5e:"n",t7:"y",t8:"y",t6:"n",t9:"n",tp6d:"p",d3g:"n",d3h:"y",d4h:"y",r_patch:"x",r_vpn:"y",r_vph:"n",r_l2:"x",r_feat:"p",r_noinet:"n",r_iso:"n",r_decom:"n",r_hunt:"p",rt_patch:"u",rt_vp:"n",rt_noinet:"u",rt_iso:"n",rt_decom:"n",rt_scope:"p",rt_susp:"n",rt_cred:"p",rt_mon:"n"},
  phpfleet:{tp1a:"y",tp1b:"y",tp1c:"p",tp2a:"y",tp2c:"y",tp2b:"u",t1:"y",tp3d:"y",tp3c:"y",t5:"p",t4:"p",tp4a:"p",tp4b:"y",tp4c:"n",t2:"y",t3:"p",tp5d:"n",tp5e:"p",t7:"y",t8:"p",t6:"p",t9:"p",tp6d:"y",d3g:"y",d3h:"y",d4h:"y",r_patch:"p",r_vpn:"y",r_vph:"p",r_l2:"x",r_feat:"n",r_noinet:"x",r_iso:"n",r_decom:"n",r_hunt:"y",rt_patch:"p",rt_vp:"u",rt_noinet:"n",rt_iso:"n",rt_decom:"n",rt_scope:"y",rt_susp:"n",rt_cred:"y",rt_mon:"p"},
  log4:{tp1a:"y",tp1b:"y",tp1c:"y",tp2a:"y",tp2c:"p",tp2b:"u",t1:"y",tp3d:"y",tp3c:"y",t5:"u",t4:"n",tp4a:"y",tp4b:"y",tp4c:"u",t2:"y",t3:"y",tp5d:"p",tp5e:"n",t7:"p",t8:"y",t6:"n",t9:"n",tp6d:"n",d3g:"n",d3h:"y",d4h:"y",r_patch:"n",r_vpn:"p",r_vph:"p",r_l2:"x",r_feat:"n",r_noinet:"n",r_iso:"n",r_decom:"n",r_hunt:"n",rt_patch:"u",rt_vp:"n",rt_noinet:"u",rt_iso:"n",rt_decom:"n",rt_scope:"n",rt_susp:"n",rt_cred:"n",rt_mon:"p"},
  react:{tp1a:"y",tp1b:"p",tp1c:"n",tp2a:"y",tp2c:"y",tp2b:"u",t1:"u",tp3d:"p",tp3c:"u",t5:"u",t4:"n",tp4a:"n",tp4b:"y",tp4c:"u",t2:"p",t3:"n",tp5d:"n",tp5e:"n",t7:"y",t8:"n",t6:"n",t9:"p",tp6d:"y",d3g:"y",d3h:"y",d4h:"y",r_patch:"y",r_vpn:"y",r_vph:"n",r_l2:"x",r_feat:"n",r_noinet:"x",r_iso:"n",r_decom:"n",r_hunt:"y",rt_patch:"u",rt_vp:"u",rt_noinet:"u",rt_iso:"n",rt_decom:"n",rt_scope:"p",rt_susp:"n",rt_cred:"n",rt_mon:"n"},
@@ -670,7 +681,9 @@ const PFULL={
  vpn:{tp1a:"y",tp1b:"y",tp1c:"y",tp2a:"y",tp2c:"y",tp2b:"u",t1:"u",tp3d:"p",tp3c:"y",t5:"u",t4:"n",tp4a:"y",tp4b:"y",tp4c:"u",t2:"y",t3:"y",tp5d:"y",tp5e:"n",t7:"p",t8:"y",t6:"n",t9:"u",tp6d:"p",d3g:"y",d3h:"p",d4h:"n",r_patch:"x",r_vpn:"y",r_vph:"n",r_l2:"y",r_feat:"n",r_noinet:"p",r_iso:"n",r_decom:"n",r_hunt:"p",rt_patch:"u",rt_vp:"u",rt_noinet:"u",rt_iso:"n",rt_decom:"n",rt_scope:"p",rt_susp:"n",rt_cred:"p",rt_mon:"n"},
  low:{tp1a:"n",tp1b:"n",tp1c:"n",tp2a:"p",tp2c:"n",tp2b:"p",t1:"n",tp3d:"n",tp3c:"p",t5:"n",t4:"p",tp4a:"n",tp4b:"n",tp4c:"n",t2:"n",t3:"n",tp5d:"n",tp5e:"y",t7:"y",t8:"n",t6:"y",t9:"y",tp6d:"y",d3g:"y",d3h:"p",d4h:"p",r_patch:"y",r_vpn:"n",r_vph:"n",r_l2:"x",r_feat:"n",r_noinet:"x",r_iso:"n",r_decom:"n",r_hunt:"x",rt_patch:"x",rt_vp:"x",rt_noinet:"x",rt_iso:"x",rt_decom:"x",rt_scope:"x",rt_susp:"x",rt_cred:"x",rt_mon:"x"}};
 /* PHP2Shell patch combinations: same flaw, different vendor availability, deployment and legacy situations. */
-const RNONE={r_patch:"n",r_vpn:"n",r_vph:"n",r_l2:"x",r_feat:"n",r_noinet:"n",r_iso:"n",r_decom:"n",r_hunt:"n",r_cred:"n",r_det:"n",r_priv:"n",r_acl:"n"};
+const FILL={php:{r_det:"p",r_priv:"n",r_acl:"p",k_bak:"y",k_acc:"n",kt_date:"p",kt_acc:"n"},phpfleet:{r_det:"y",r_priv:"p",r_acl:"n",k_bak:"y",k_acc:"n",kt_date:"y",kt_acc:"n"},log4:{r_det:"p",r_priv:"n",r_acl:"p",k_bak:"p",k_acc:"n",kt_date:"n",kt_acc:"n"},react:{r_det:"y",r_priv:"y",r_acl:"x",k_bak:"y",k_acc:"n",kt_date:"u",kt_acc:"n"},brotli:{r_det:"p",r_priv:"p",r_acl:"p",k_bak:"p",k_acc:"p",kt_date:"n",kt_acc:"n"},frag:{r_det:"y",r_priv:"y",r_acl:"x",k_bak:"y",k_acc:"n",kt_date:"p",kt_acc:"n"},pan:{r_det:"p",r_priv:"x",r_acl:"y",k_bak:"y",k_acc:"n",kt_date:"n",kt_acc:"n"},forti:{r_det:"y",r_priv:"x",r_acl:"y",k_bak:"y",k_acc:"n",kt_date:"p",kt_acc:"n"},vpn:{r_det:"y",r_priv:"x",r_acl:"p",k_bak:"y",k_acc:"p",kt_date:"n",kt_acc:"n"},low:{r_det:"n",r_priv:"y",r_acl:"y",k_bak:"y",k_acc:"y",kt_date:"x",kt_acc:"x"}};
+Object.entries(FILL).forEach(([k,v])=>{PFULL[k]={...(PFULL[k]||{}),...v};});
+const RNONE={r_patch:"n",r_vpn:"n",r_vph:"n",r_l2:"x",r_feat:"n",r_noinet:"n",r_iso:"n",r_decom:"n",r_hunt:"n",r_cred:"n",r_det:"n",r_priv:"n",r_acl:"n",k_bak:"y",k_acc:"n",kt_date:"n",kt_acc:"n"};
 Object.values(PFULL).forEach(o=>{if(o.r_hunt&&!o.r_cred)o.r_cred=o.r_hunt;if(o.rt_cred&&!o.rt_hunt)o.rt_hunt=o.rt_cred==="y"?"p":"n";});
 /* Combinations of the three patch facets: Release, Applied, Legacy. Remediation actions stay at zero unless the case needs them, so the facets drive the difference. */
 const PVAR=[
@@ -692,7 +705,7 @@ const PVAR=[
  ["pv15","Workaround only · All systems · Legacy unknown","mitigation","Vendor workaround applied everywhere while the fix is built",{},"all","unk"],
  ["pv16","Waiting on vendor · Nothing to apply · Legacy exposed","vendor","PHP bundled in a managed hosting panel",{r_vpn:"p",d6e:"y"},"","nopatch"],
  ["pv17","Never · Decommissioned","never","PHP 5.6 marketing site, retired",{r_decom:"y"},"",""],
- ["pv18","Never · No controls, risk accepted","never","PHP 7.4 portal kept running with no compensating controls",{d6g:"n",d6h:"n"},"",""]];
+ ["pv18","Never · No controls, risk accepted","never","PHP 7.4 portal kept running with no compensating controls",{d6g:"n",d6h:"n",k_acc:"y"},"",""]];
 const WX={php:{w7:"y",w8:"p",w9:"n",w10:"n",w11:"y",w12:"u",w13:"n"},phpfleet:{w7:"y",w8:"y",w9:"n",w10:"n",w11:"p",w12:"p",w13:"p"},
  log4:{w7:"y",w8:"y",w9:"p",w10:"p",w11:"y",w12:"u",w13:"p"},react:{w7:"n",w8:"p",w9:"n",w10:"n",w11:"y",w12:"n",w13:"n"},
  brotli:{w7:"p",w8:"p",w9:"p",w10:"p",w11:"y",w12:"u",w13:"n"},frag:{w7:"y",w8:"p",w9:"n",w10:"n",w11:"p",w12:"u",w13:"p"},
@@ -705,7 +718,9 @@ SCN.splice(1,0,["PHP2Shell: Release · Applied · Legacy",PVAR.map(v=>[v[0],v[1]
 let state={name:"",asset:"",patch:"",a:{},r:{},tab:0,scope:"org",hideAx:{},hideSer:{}};
 const AXES=[{k:"d5",label:"Exposure"},{k:"d6",label:"Impact"},{k:"d1",label:"Intrinsic"},{k:"d2",label:"Configuration"},{k:"d3",label:"Prevalence"},{k:"d4",label:"Threat"}];
 const SKEY="vpc-state-v9";
-try{const s=JSON.parse(localStorage.getItem(SKEY)||"null");if(s&&s.a)state=Object.assign(state,s);if(!state.hideAx)state.hideAx={};if(!state.hideSer)state.hideSer={};}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(SKEY)||"null");if(s&&s.a)state=Object.assign(state,s);if(!state.hideAx)state.hideAx={};if(!state.hideSer)state.hideSer={};
+  /* older saves: "not affected" and "not sure" used to be release options */
+  if(state.patch==="none"){state.a.d0a="n";state.patch="";}else if(state.patch==="unknown"){if(!state.a.d0a)state.a.d0a="u";state.patch="punknown";}}catch(e){}
 
 /* Start with PHP2Shell unless the viewer is working on their own answers. A blank page is not remembered between visits. */
 if(!Object.keys(state.a).length||(state.preset&&!state.edited)){applyPreset("php",true);}
@@ -753,7 +768,7 @@ const counts=a=>true;
 const factor=list=>list.reduce((f,a)=>{let v=state.a[a[0]];return v==="y"?f*a[2]:v==="p"?f*(1+a[2])/2:f;},1);
 const done=id=>state.a[id]==="y";
 function notAssessed(scope){const ids=Object.keys(ALL).filter(k=>ALL[k].dim!=="rem"&&ALL[k].scope===scope);let n=ids.filter(k=>!state.a[k]).length;
-  const k=fk(scope);if(scope==="org"&&!state.patch)n++;if(applyRelevant()&&!state[k.apply])n++;if(legacyRelevant()&&!state[k.legacy])n++;return n;}
+  const k=fk(scope),noTp=scope==="tp"&&is("t1","n");if(scope==="org"&&!state.patch)n++;if(!noTp&&applyRelevant()&&!state[k.apply])n++;if(!noTp&&legacyRelevant()&&!state[k.legacy])n++;return n;}
 function firedCount(mode){TMODE=mode;const n=TRIG.filter(t=>t[1]()).length;TMODE="confirmed";return n;}
 function compute(mode){
   const dsn=DIMS.map(d=>secScore(d,mode)),ds=dsn.map(x=>x??0);
@@ -762,7 +777,7 @@ function compute(mode){
   let org=wa(dsn);
   const fired=firedCount(mode==="best"?"confirmed":"worst");
   if(fired>=5)org=Math.max(org,80);else if(fired>=3)org=Math.max(org,62);else if(fired>=2)org=Math.max(org,45);
-  if(state.patch==="none"&&mode!=="best")org=Math.min(org,25);
+  if(is("d0a","n"))org=Math.min(org,25);
   const tdsn=DIMS.map(d=>tpScore(d,mode)),tds=tdsn.map(x=>x??0);
   let tp=wa(tdsn);const tps=tp;
   if((is("t1")||(mode!=="best"&&(is("t1","u")||!state.a.t1)))&&(is("d4c")||(mode!=="best"&&(is("d4c","u")||!state.a.d4c))))tp=Math.max(tp,55);
@@ -923,13 +938,16 @@ function update(){
   if(naO){vals.inh=null;vals.best=null;vals.res=null;}if(naT){vals.tpi=null;vals.tpres=null;}
   $("#radar").innerHTML=radar(vals);
   $("#legend").innerHTML=naAll?"":legendHtml(hasRes,naO,naT);$("#legend").hidden=naAll;
+  {/* large copy of the radar for wide screens, filling the space under the questionnaire */
+   const b=$("#bigRadar");if(b){const key=$(".card.radar .key").outerHTML.replace(/ id="[^"]*"/g,"");
+    b.innerHTML=`<h4 class="bt">${esc($("#radarTitle").textContent)}</h4>${key}<div class="bigsvg">${$("#radar").innerHTML.replace(/id="sw"/g,'id="sw2"').replace(/url\(#sw\)/g,"url(#sw2)")}</div>${naAll?"":`<div class="legend">${$("#legend").innerHTML}</div>`}`;fitBig();}}
   {const so=!state.hideSer.inh&&!naO,st=!tpHid()&&!naT,cols="92px"+(so?" minmax(0,1fr)":"")+(st?" minmax(0,1fr)":"");
    const bar=(i,sc,v,bv,c)=>`<button type="button" class="dbar" data-go="${i}" data-sc="${sc}" aria-label="${DIMS[i].short}, ${sc==="org"?"my organization":"third parties"} ${v}"><span class="track"><u style="left:${bv}%;width:${v-bv}%"></u><i style="width:${bv}%;background:${c}"></i></span><em style="color:${c}">${v}</em></button>`;
    $("#dimrows").innerHTML=`<div class="drh" style="grid-template-columns:${cols}"><span></span>${so?"<span><i class=\"k-org\"></i>My org</span>":""}${st?"<span><i class=\"k-tp\"></i>Third parties</span>":""}</div>`+DIMS.map((d,i)=>`<div class="dimrow2" style="grid-template-columns:${cols}"><button type="button" class="dl" data-go="${i}">${d.short}</button>${so?bar(i,"org",W.ds[i],B.ds[i],"var(--accent)"):""}${st?bar(i,"tp",W.tds[i],B.tds[i],"var(--high)"):""}</div>`).join("");}
   $("#trig").innerHTML=TRIG.map(t=>{const c=naAll?0:t[1]();TMODE="worst";const w=naAll?0:t[1]();TMODE="confirmed";return `<li class="${c?"on":w?"maybe":""}"><span>${t[0]}${!c&&w?`<em>Fires if an unknown is confirmed</em>`:""}</span></li>`;}).join("");
-  let pk=state.patch,ph="";
+  let pk=is("d0a","n")?"none":is("d0a","u")?"unknown":state.patch,ph="";
   if(done("r_decom")){ph=`<h5>Decommissioned</h5><p class="ok">The system no longer exists, so it cannot be exploited. Confirm data, credentials and DNS records were removed with it.</p>`;}
-  else if(!pk){ph=`<p class="dim">Set the patch status in Dimension 2 (Impact) to see the matching playbook.</p>`;}
+  else if(!pk){ph=`<p class="dim">Set the patch release in Dimension 2 (Impact) to see the matching playbook.</p>`;}
   else{const p=PLAY[pk];ph=`<h5>${p[0]}</h5><ol>${p[1].map(x=>`<li>${x}</li>`).join("")}</ol>`;
     if(is("s1")&&(NOFIX.includes(pk)||pk==="unknown")&&!done("r_l2"))ph+=`<div class="note"><b>Edge device affected.</b> The vulnerable firewall or VPN cannot virtual patch itself. Place a transparent inline Layer 2 inspection device with no IP address in front of it, so the protection cannot be reached or targeted.</div>`;
     if(fixExists()&&state.apply==="critmiss")ph+=`<div class="note"><b>Critical assets are still unpatched.</b> Coverage may look high, but the risk sits in the systems that matter most. Patch them first, or contain them until you can.</div>`;
@@ -1044,6 +1062,20 @@ function radarPNG(series,opt={}){return new Promise(res=>{const W=640,H=720,cx=3
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W*2}" height="${H*2}">${g}</svg>`;
   const img=new Image();img.onload=()=>{try{const c=document.createElement("canvas");c.width=W*2;c.height=H*2;c.getContext("2d").drawImage(img,0,0,W*2,H*2);res(c.toDataURL("image/png"));}catch(e){res(null);}};
   img.onerror=()=>res(null);img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);});}
+const REFS=[
+ ["Castro, J. (2026). Vulnerability Management in the Age of the Vulnpocalypse: Beyond the Anything2Shell and Anything2Root Hype. The article this tool is built on.",""],
+ ["Castro, J. (2026). Revisiting the Cyber Risk Management Lifecycle (CRML) in the Age of AI.","https://cybersecuritycompass.github.io/crml/"],
+ ["CISA Binding Operational Directive 26-04, and the outcomes for when no patch arrives in time.","https://cybersecuritycompass.github.io/cisabod2604/"],
+ ["CISA Known Exploited Vulnerabilities (KEV) Catalog.","https://www.cisa.gov/known-exploited-vulnerabilities-catalog"],
+ ["NIST SP 800-30 Rev. 1, Guide for Conducting Risk Assessments.","https://csrc.nist.gov/pubs/sp/800/30/r1/final"],
+ ["NIST SP 800-60 Vol. 1 Rev. 1, Guide for Mapping Types of Information and Information Systems to Security Categories.","https://csrc.nist.gov/pubs/sp/800/60/v1/r1/final"],
+ ["NIST SP 800-40 Rev. 4, Guide to Enterprise Patch Management Planning: Preventive Maintenance for Technology.","https://csrc.nist.gov/pubs/sp/800/40/r4/final"]];
+function pdfRefs(P){const d=P.doc;P.y+=10;P.need(240);P.rule();P.text("References",{size:12,bold:true,gap:5});
+  REFS.forEach(([t,u])=>{P.text(t,{size:9,gap:u?0:5});if(u){P.need(14);d.setFont("helvetica","normal");d.setFontSize(9);d.setTextColor(30,111,217);d.textWithLink(u,P.x,P.y+9,{url:u});P.y+=17;}});}
+function pdfHowTo(P){P.text("How to answer",{size:12,bold:true,gap:3});
+  [["Yes","the statement is true for the scope, and you have evidence."],["Partial","true for some of the scope, or only partly in place."],["No","not true, and you have evidence it is not."],["Unknown","you cannot show evidence either way. It counts as exposed until confirmed, and it sets a deadline for discovery."],["N/A","the question does not apply to this vulnerability or scope."]]
+   .forEach(([k,v])=>{P.need(14);const d=P.doc;d.setFont("helvetica","bold");d.setFontSize(9.5);d.setTextColor(...PAL.ink);d.text(k,P.x,P.y+9);d.setFont("helvetica","normal");d.setTextColor(...PAL.muted);d.text(d.splitTextToSize(v,P.w-60),P.x+60,P.y+9);P.y+=d.splitTextToSize(v,P.w-60).length*12+2;});
+  P.text("Most questions describe a risk, so Yes raises the score. Questions marked (Yes lowers risk) describe a control, so Yes lowers it. Write the evidence and its owner on the line under each question.",{size:9,color:PAL.muted,gap:10});}
 function newDoc(){const doc=new window.jspdf.jsPDF({unit:"pt",format:"a4"});const P={doc,x:48,y:56,w:595-96,H:842};
   P.need=h=>{if(P.y+h>P.H-60){doc.addPage();P.y=56;}};
   P.text=(t,o={})=>{const {size=10,color=PAL.ink,bold=false,font="helvetica",gap=4,indent=0}=o;doc.setFont(font,bold?"bold":"normal");doc.setFontSize(size);doc.setTextColor(...color);
@@ -1054,7 +1086,7 @@ function newDoc(){const doc=new window.jspdf.jsPDF({unit:"pt",format:"a4"});cons
 function pdfHeader(P,title,sub,scope){const c=scope==="tp"?PAL.tp:PAL.org;P.doc.setFillColor(...c);P.doc.rect(0,0,595,6,"F");
   P.label("Cybersecurity Compass  //  Vulnpocalypse  //  Six dimensions  //  VulnOps",c);P.text(title,{size:18,bold:true,gap:2});P.text(sub,{size:10,color:PAL.muted,gap:8});P.rule();}
 function pdfFooter(P){const d=P.doc,n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(...PAL.muted);
-  d.text(d.splitTextToSize("Built on the six dimension framework from the article Vulnerability Prioritization in the Age of the Vulnpocalypse: Avoiding the Anything2Shell Hype. A static snapshot that supports judgment. It does not replace a Cyber Risk Index (CRI) with a documented methodology, built on your own data.",430),48,842-34);
+  d.text(d.splitTextToSize("Built on the six dimension framework from the article Vulnerability Management in the Age of the Vulnpocalypse: Beyond the Anything2Shell and Anything2Root Hype. A static snapshot that supports judgment. It does not replace a Cyber Risk Index (CRI) with a documented methodology, built on your own data.",430),48,842-34);
   d.text(`${i} / ${n}`,595-48,842-34,{align:"right"});}}
 function ansRow(P,t,v){const d=P.doc;d.setFont("helvetica","normal");d.setFontSize(9.5);const lines=d.splitTextToSize(san(t),P.w-90),h=lines.length*12+5;P.need(h);
   d.setTextColor(...PAL.ink);d.text(lines,P.x,P.y+9);d.setFont("courier","bold");d.setFontSize(9);d.setTextColor(...(v==="u"?PAL.unk:v?PAL.ink:PAL.muted));
@@ -1111,7 +1143,7 @@ async function buildReport(scope){
   P.label(org?"Patch status":"Third party patch status",col);patchFacets(scope).forEach(([k,v])=>P.text(`${k}: ${v}`,{gap:1}));P.y+=4;
   if(org){
     const fired=TRIG.filter(t=>t[1]());P.label(`Escalation triggers confirmed (${fired.length} of ${TRIG.length})`,col);if(fired.length)fired.forEach(t=>P.text("- "+t[0],{gap:1}));else P.text("None");P.y+=6;
-    if(state.patch&&PLAY[state.patch]){P.label("Recommended path: "+PLAY[state.patch][0],col);PLAY[state.patch][1].forEach((x,i)=>P.text(`${i+1}. ${x}`,{gap:1}));P.y+=6;}}
+    {const pk=is("d0a","n")?"none":is("d0a","u")?"unknown":state.patch;if(pk&&PLAY[pk]){P.label("Recommended path: "+PLAY[pk][0],col);PLAY[pk][1].forEach((x,i)=>P.text(`${i+1}. ${x}`,{gap:1}));P.y+=6;}}}
   const applied=ACT[scope].filter(a=>state.a[a[0]]==="y"||state.a[a[0]]==="p");P.label("Actions applied",col);
   if(applied.length)applied.forEach(a=>P.text(`- ${a[1]} ${AL[state.a[a[0]]]}.`,{gap:1}));else P.text("None");P.y+=6;
   {const dd=DEC[scope].filter(a=>state.a[a[0]]);if(dd.length){P.label("Decisions recorded (no effect on the score)",PAL.muted);dd.forEach(a=>P.text(`- ${a[1]} ${AL[state.a[a[0]]]}.`,{gap:1}));P.y+=6;}}
@@ -1123,23 +1155,24 @@ async function buildReport(scope){
   {P.need(40);P.text(org?"Patch status":"Third party patch status",{size:12,bold:true,gap:3});patchFacets(scope).forEach(([k,v])=>ansRow(P,k,v));P.y+=8;}
   P.need(30);P.text("Mitigations",{size:12,bold:true,gap:3});ACT[scope].forEach(([id,t])=>ansRow(P,t,state.a[id]));P.y+=6;P.need(30);P.text("Decisions recorded",{size:12,bold:true,gap:3});DEC[scope].forEach(([id,t])=>ansRow(P,t,state.a[id]));
   P.y+=10;P.text(`Snapshot, not a status. These answers reflect the estate as of ${when}. Next evaluation: ${fmtDate(nextEval().t)}, or sooner. Refresh them whenever an asset, identity, container, API, AI agent or third party changes.`,{size:9,color:PAL.muted});
-  pdfFooter(P);return d;}
+  pdfRefs(P);pdfFooter(P);return d;}
 function buildBlank(scope){const P=newDoc(),d=P.doc,org=scope==="org",col=org?PAL.org:PAL.tp;
-  pdfHeader(P,"Vulnerability prioritization questionnaire",`${org?"My org":"Third parties"}  |  Six dimensions, exposure first`,scope);
+  pdfHeader(P,"Vulnerability management questionnaire",`${org?"My org":"Third parties"}  |  Six dimensions, exposure first`,scope);
   ["Vulnerability","Affected asset or scope","Assessor","Assessment date","Next evaluation date"].forEach(l=>{P.need(22);d.setFont("helvetica","normal");d.setFontSize(9);d.setTextColor(...PAL.muted);d.text(l,P.x,P.y+10);d.setDrawColor(...PAL.line);d.line(P.x+130,P.y+12,P.x+P.w,P.y+12);P.y+=22;});
   if(!org)P.text("Scope: third party systems that connect to our environment or handle our data, including SaaS platforms, managed service and security providers, integrations and APIs, and the subprocessors behind them. Not a third party's whole estate.",{size:9.5,bold:true,gap:6});
   P.y+=4;P.text("Answer each question with evidence, not opinion: Yes, Partial, No, Unknown or N/A. An Unknown is not a failure. It is a finding, and a deadline for discovery. This questionnaire scopes the problem the first time. Keep the answers current as assets, identities, containers, APIs, AI agents and third parties change.",{size:9.5,color:PAL.muted,gap:10});
-  DIMS.forEach((dm,i)=>{P.need(60);P.text(`Dimension ${i+1}. ${dm.name}`,{size:12,bold:true,gap:1});P.text(dm.q,{size:9,color:PAL.muted,gap:5});
+  pdfHowTo(P);
+  DIMS.forEach((dm,i)=>{P.need(80);P.text(`Dimension ${i+1}. ${dm.name}`,{size:12,bold:true,gap:1});P.text(dm.q,{size:9,color:PAL.muted,gap:2});if(dm.key)P.text("Why it matters: "+dm.key,{size:9,color:col,gap:6});
     if(org){if(dm.patch){P.label("Patch release (choose one)",col);PATCH.forEach(p=>boxLine(P,p[1]));P.y+=6;}
-      dm.blocks.forEach(b=>{if(b.title)P.label(b.title,col);b.items.forEach(([,t])=>qRow(P,t));});}
-    else{P.label(dm.short+" through our third parties",col);dm.tp.forEach(([,t])=>qRow(P,t));}
+      dm.blocks.forEach(b=>{if(b.title)P.label(b.title,col);if(b.note)P.text(b.note,{size:8.5,color:PAL.muted,gap:3});b.items.forEach(([,t,inv])=>qRow(P,t+(inv?" (Yes lowers risk)":"")));});}
+    else{P.label(dm.short+" through our third parties",col);dm.tp.forEach(([,t,inv])=>qRow(P,t+(inv?" (Yes lowers risk)":"")));}
     P.y+=8;});
-  P.need(60);P.text("Remediation",{size:12,bold:true,gap:5});
+  P.need(80);P.text("Remediation",{size:12,bold:true,gap:1});P.text("What have we already done, and how much risk is left? Answer only for what is in place today, with evidence. Plans and intentions do not count.",{size:9,color:PAL.muted,gap:2});P.text("Why it matters: risk comes down through repair and controls, never through paperwork.",{size:9,color:col,gap:6});
   P.label(org?"1. Patch: application scope (if a patch or workaround exists, choose one)":"1. Patch: application scope in the third party systems that connect to us or handle our data (choose one)",col);APPLY.forEach(a=>boxLine(P,a[1]));P.y+=4;
   P.label(org?"Patch: legacy systems (if the fix leaves versions out or is still pending, choose one)":"Patch: legacy versions in those third party systems (choose one)",col);LEGACY.forEach(a=>boxLine(P,a[1]));P.y+=6;
   P.label("2. Mitigations: each one lowers the score",col);ACT[scope].forEach(([,t])=>qRow(P,t));P.y+=4;
   P.label("3. Decisions recorded: they explain the result, they never lower it",col);DEC[scope].forEach(([,t])=>qRow(P,t));
-  pdfFooter(P);return d;}
+  pdfRefs(P);pdfFooter(P);return d;}
 let DL;
 async function getDL(){if(DL)return DL;
   for(let i=0;i<8&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,250));
@@ -1169,6 +1202,18 @@ $("#expList").addEventListener("keydown",e=>{const os=[...$("#expList").querySel
 document.addEventListener("click",e=>{if(!e.target.closest("#expWrap"))expOpen(false);},true);
 
 
+/* The large radar only fills empty space: it appears when the results column is taller than the questionnaire, sized to that gap. */
+function fitBig(){const b=$("#bigRadar");if(!b)return;const box=b.querySelector(".bigsvg");
+  if((window.matchMedia&&matchMedia("(max-width:1060px)").matches)||!box){b.hidden=true;return;}
+  b.hidden=true;const sec=b.parentElement,free=$("#results").getBoundingClientRect().height-sec.getBoundingClientRect().height-20;
+  if(free<340){return;}
+  b.hidden=false;box.style.maxWidth="";const svg=box.querySelector("svg");const vb=svg&&svg.viewBox&&svg.viewBox.baseVal;const ratio=vb&&vb.width?vb.height/vb.width:1;
+  const chrome=b.getBoundingClientRect().height-box.getBoundingClientRect().height;const avail=free-chrome;
+  if(avail<220){b.hidden=true;return;}
+  box.style.maxWidth=Math.min(720,Math.floor(avail/ratio))+"px";}
+{let raf=0;const later=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(fitBig);};
+ try{const ro=new ResizeObserver(later);ro.observe($("#results"));ro.observe($("#panel"));ro.observe($("#tabs"));}catch(e){}
+ addEventListener("resize",later);}
 renderPanel();update();
 </script>
 
