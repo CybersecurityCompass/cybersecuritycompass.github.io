@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Vulnpocalypse Prioritization Radar</title>
+<title>Vulnerability Radar</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -23,7 +23,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15p
 header{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border-bottom:1px solid var(--line);padding-bottom:18px}
 .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .eyebrow b{color:var(--accent);font-weight:500}
-.eyebrow a{text-decoration:none}.eyebrow a:hover b{text-decoration:underline;text-underline-offset:3px}
+.eyebrow a{text-decoration:none}.eyebrow a b{border-bottom:1px dashed currentColor;padding-bottom:1px}.eyebrow a:hover b{border-bottom-style:solid}.eyebrow a b::after{content:" \2197";font-size:.85em;opacity:.8}
 h1{font-family:var(--display);font-weight:800;font-size:clamp(22px,3.4vw,38px);line-height:1.1;margin:0;text-wrap:balance;letter-spacing:.02em;text-transform:uppercase;color:var(--accent);text-shadow:0 0 24px rgba(79,179,255,.35)}
 h1 span{color:var(--ink);text-shadow:none}
 .lede{color:var(--muted);max-width:none;margin:0;font-size:14.5px}
@@ -356,9 +356,9 @@ aside{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:grid
 
 <div class="wrap">
   <header>
-    <div class="eyebrow"><a href="https://cybersecuritycompass.github.io/"><b>Cybersecurity Compass</b></a> · Vulnpocalypse // Six dimensions // VulnOps</div>
-    <h1>Anything2Shell <span>is a name.</span><br>Exposure <span>is the priority.</span></h1>
-    <p class="lede">This tool is based on the article <em>Vulnerability Management in the Age of the Vulnpocalypse: Beyond the Anything2Shell and Anything2Root Hype</em>. It is a helper to organize the manual work of prioritization, not a platform that calculates cyber risk for you. Start with your own exposure, then understand the vulnerability, then decide. Six dimensions in the order of the <a href="https://cybersecuritycompass.github.io/crml/">Cyber Risk Management Lifecycle (CRML)</a>, each with a scope for your organization and for your third parties. The CRML is a continuous cycle, not a one time review, and this assessment is only one turn of it. Answer with evidence, not opinion. Every “Unknown” is treated as exposed, and the dashed line shows how much of your result depends on what you have not confirmed yet.</p>
+    <div class="eyebrow"><a href="https://cybersecuritycompass.github.io/" target="_blank" rel="noopener" title="Open the Cybersecurity Compass"><b>Cybersecurity Compass</b></a> · Vulnerability Radar // Six dimensions // VulnOps</div>
+    <h1>Vulnerability management <span>beyond the patch.</span><br>Exposure <span>sets the priority.</span></h1>
+    <p class="lede">AI is changing how fast vulnerabilities are found and exploited. We built the Vulnerability Radar as a companion to the article <em>Vulnerability Management in the Age of the Vulnpocalypse: Beyond the Anything2Shell and Anything2Root Hype</em>. It helps organize the manual work of prioritization. It is not a platform that calculates cyber risk for you. Start with your own exposure, then understand the vulnerability, then decide. Six dimensions in the order of the <a href="https://cybersecuritycompass.github.io/crml/">Cyber Risk Management Lifecycle (CRML)</a>, each with a scope for your organization and for your third parties. The CRML is a continuous cycle, not a one time review, and this assessment is only one turn of it. Answer with evidence, not opinion. Every “Unknown” is treated as exposed, and the dashed line shows how much of your result depends on what you have not confirmed yet.</p>
   </header>
 
       <section class="card dates top" aria-label="Assessment dates">
@@ -1084,7 +1084,7 @@ function newDoc(){const doc=new window.jspdf.jsPDF({unit:"pt",format:"a4"});cons
   P.rule=()=>{P.need(10);doc.setDrawColor(...PAL.line);doc.setLineWidth(.6);doc.line(P.x,P.y,P.x+P.w,P.y);P.y+=12;};
   return P;}
 function pdfHeader(P,title,sub,scope){const c=scope==="tp"?PAL.tp:PAL.org;P.doc.setFillColor(...c);P.doc.rect(0,0,595,6,"F");
-  P.label("Cybersecurity Compass  //  Vulnpocalypse  //  Six dimensions  //  VulnOps",c);P.text(title,{size:18,bold:true,gap:2});P.text(sub,{size:10,color:PAL.muted,gap:8});P.rule();}
+  P.label("Cybersecurity Compass  //  Vulnerability Radar  //  Six dimensions  //  VulnOps",c);P.text(title,{size:18,bold:true,gap:2});P.text(sub,{size:10,color:PAL.muted,gap:8});P.rule();}
 function pdfFooter(P){const d=P.doc,n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.5);d.setTextColor(...PAL.muted);
   d.text(d.splitTextToSize("Built on the six dimension framework from the article Vulnerability Management in the Age of the Vulnpocalypse: Beyond the Anything2Shell and Anything2Root Hype. A static snapshot that supports judgment. It does not replace a Cyber Risk Index (CRI) with a documented methodology, built on your own data.",430),48,842-34);
   d.text(`${i} / ${n}`,595-48,842-34,{align:"right"});}}
