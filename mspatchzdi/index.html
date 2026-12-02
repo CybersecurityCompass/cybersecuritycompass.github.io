@@ -1067,11 +1067,10 @@ function drawTrack() {
   document.querySelectorAll("#trackRange button").forEach(b => b.onclick = () => { trackRange = b.dataset.r; drawTrack(); });
   document.querySelectorAll("#trackScale button").forEach(b => b.onclick = () => { trackScale = b.dataset.s; drawTrack(); });
   setChart("trackChart", { type:"line", plugins: [trackClipPlugin].concat(trackRange === "1Y" || trackRange === "2Y" ? [eventMarkers] : []), data:{ labels, datasets:[
-      { label:`Total CVEs published (${counts.reduce((a, b) => a + b, 0).toLocaleString("en-US")})`, data:counts, borderColor:PAL.accent2, backgroundColor:"rgba(41,171,226,0.12)", fill:true, pointRadius:0, borderWidth:1.5, tension:0.2 },
-      { label:`${TRACK.projMonth} projected (${(counts.reduce((a, b) => a + b, 0) - counts[last] + TRACK.projected).toLocaleString("en-US")})`, data:projected, projFrom: Math.max(0, last - 1), borderColor:"#ff4d5e", backgroundColor:"rgba(255,77,94,0.25)", fill:0, pointBackgroundColor:"#ff4d5e", pointBorderColor:"#ff4d5e", borderWidth:1.5, showLine:true, tension:0.4, spanGaps:false, pointRadius: ctx => ctx.dataIndex === last ? 5 : 0 } ] },
+      { label:`Total CVEs published (${counts.reduce((a, b) => a + b, 0).toLocaleString("en-US")})`, data:counts, borderColor:PAL.accent2, backgroundColor:"rgba(41,171,226,0.12)", fill:true, pointRadius:0, borderWidth:1.5, tension:0.2 } ] },
     options:{ responsive:true, maintainAspectRatio:false,
-      plugins:{ legend, tooltip:{ ...tip, mode:"index", intersect:false } },
-      scales:{ x:{ ...axis, ticks:{ color:PAL.muted, maxRotation:0, autoSkip:true, maxTicksLimit:12 } },
+      plugins:{ legend, tooltip:{ ...tip, mode:"index", intersect:false, yAlign:"top" } },
+      scales:{ x:{ ...axis, offset:true, ticks:{ color:PAL.muted, maxRotation:0, autoSkip:true, maxTicksLimit:12 } },
                y:{ type: trackScale === "log" ? "logarithmic" : "linear", max: trackScale === "log" ? undefined : 20000, ticks:{ color:PAL.muted }, grid:{ color:PAL.grid }, beginAtZero: trackScale !== "log" } } } });
   if ((trackRange === "1Y" || trackRange === "2Y") && charts.trackChart) { charts.trackChart.$progress = labels.map(() => 1); charts.trackChart.update("none"); }
 }
