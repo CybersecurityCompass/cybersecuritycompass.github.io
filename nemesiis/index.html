@@ -50,7 +50,7 @@ nav.top .links{display:flex;gap:16px;overflow-x:auto;font-size:14px}nav.top a{co
 .n text{fill:#cfcfd8;font:600 13px Inter;transition:fill .4s}
 .n.lit rect{fill:#1c1418;stroke:var(--c,var(--red2));stroke-width:2}.n.lit text{fill:#fff}
 .n.cur rect{filter:drop-shadow(0 0 8px var(--c,#ff4650))}
-.wire{stroke:#3a3a44;stroke-width:2;fill:none;transition:stroke .4s}.wire.lit{stroke:var(--c,var(--red2));stroke-dasharray:6 6;animation:flow 1s linear infinite}
+.wire{stroke:#3a3a44;stroke-width:2;fill:none;transition:stroke .4s}.wg.lit .wire,.wire.lit{stroke:var(--c,var(--red2));stroke-dasharray:6 6;animation:flow 1s linear infinite}
 @keyframes flow{to{stroke-dashoffset:-24}}
 .aout{border-top:1px solid var(--line);margin-top:6px;padding:14px 8px 6px}
 .ahead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -83,12 +83,14 @@ nav.top .links{display:flex;gap:16px;overflow-x:auto;font-size:14px}nav.top a{co
 <svg id="hero" viewBox="0 0 600 430" role="img" aria-label="Animated diagram: an ARTEX request reaches IIS, the worker process compiles injected code, runs a command, and agents search for secrets">
 <path id="pk" class="wire lit" d="M92 215 C150 215 150 100 210 100"/>
 <g class="n" id="h0"><rect x="14" y="180" width="80" height="70" rx="12"/><text x="54" y="210" text-anchor="middle">ARTEX</text><text x="54" y="228" text-anchor="middle" style="font-size:11px">planner</text></g>
-<circle r="6" fill="#ff4650"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#pk"/></animateMotion></circle>
 <rect x="196" y="40" width="392" height="376" rx="16" fill="none" stroke="#2b2b33" stroke-dasharray="4 6"/>
 <text x="210" y="62" fill="#a4a4b0" style="font:600 12px Inter">IIS server · classic ASP.NET</text>
 <path class="wire" id="w1" d="M320 100 H350"/><path class="wire" id="w2" d="M450 100 H470"/>
 <path class="wire" id="w3" d="M265 120 V170"/>
-<path class="wire" id="w4" d="M390 210 V246 M260 246 H560 M260 246 V270 M360 246 V270 M460 246 V270 M560 246 V270"/>
+<g class="wg" id="w4"><path class="wire" d="M394 210 V246 H260 V270"/><path class="wire" d="M394 210 V246 H360 V270"/><path class="wire" d="M394 210 V246 H460 V270"/><path class="wire" d="M394 210 V246 H549 V270"/></g>
+<g class="wg" id="w5"><path class="wire" d="M260 314 V346"/><path class="wire" d="M360 314 V346"/><path class="wire" d="M460 314 V346"/><path class="wire" d="M549 314 V346"/></g>
+<g class="wg" id="w6"><path class="wire" d="M210 368 H54 V250"/></g>
+<g id="dots"></g>
 <g class="n" id="h1"><rect x="210" y="80" width="110" height="40" rx="9"/><text x="265" y="105" text-anchor="middle">w3wp.exe</text></g>
 <g class="n" id="h2"><rect x="350" y="80" width="100" height="40" rx="9"/><text x="400" y="105" text-anchor="middle">vbc.exe</text></g>
 <g class="n" id="h3"><rect x="470" y="80" width="108" height="40" rx="9"/><text x="524" y="105" text-anchor="middle">App_Web_*.dll</text></g>
@@ -413,7 +415,9 @@ const seq=[
  ['h6','hunt','Worker agent','Runs account and password-hash database queries','Exposes stored user data and reusable credentials.','sql: accounts, password hashes'],
  ['h7','esc','Worker agent','Probes the local Azure Arc identity endpoint','Tests whether access can extend into cloud identity.','probe: local Arc identity endpoint'],
  ['h8','esc','Worker agent','Runs privilege tools to test escape from the app pool','Higher privileges open the domain and other servers.','exec: privilege tooling'],
- ['h9','goal','Planner agent','Collects secrets that outlive the patch','The fix is patch, reboot and rotate keys and credentials.','result: keys, tokens, connection strings']
+ ['w5','goal'],
+ ['h9','goal','Planner agent','Collects secrets that outlive the patch','The fix is patch, reboot and rotate keys and credentials.','result: keys, tokens, connection strings'],
+ ['w6','goal']
 ];
 $('#aseg').innerHTML=CK.map(k=>`<div data-k="${k}" style="--sc:${CAT[k][1]}"><i></i>${CAT[k][0]}</div>`).join('');
 const NSTEPS=seq.filter(x=>x[2]).length;let hi=0,hn=0;const logEl=$('#alog');
@@ -429,6 +433,15 @@ function heroStep(){
  if(st[2]){el.classList.add('cur');panel(st)}
  setTimeout(heroStep,hi>=seq.length?4200:st[2]?2300:500);
 }
+/* moving dots along every lit wire */
+{const dg=$('#dots'),NS2='http://www.w3.org/2000/svg';
+ const W=[...document.querySelectorAll('#hero path.wire')].map(p=>{const len=p.getTotalLength(),n=Math.max(1,Math.round(len/70));
+  const ds=Array.from({length:n},()=>{const c=document.createElementNS(NS2,'circle');c.setAttribute('r',4.5);c.style.opacity=0;dg.appendChild(c);return c});return {p,len,ds}});
+ if(!RM){const tick=t=>{for(const w of W){const on=w.p.classList.contains('lit')||!!w.p.closest('.wg.lit');
+   const col=getComputedStyle(w.p).getPropertyValue('--c').trim()||'#ff4650';
+   w.ds.forEach((c,k)=>{if(!on){c.style.opacity=0;return}const f=((t/1000*80)/w.len+k/w.ds.length)%1,pt=w.p.getPointAtLength(f*w.len);
+    c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y);c.setAttribute('fill',col);c.style.opacity=Math.min(1,Math.min(f,1-f)*8)})}
+  requestAnimationFrame(tick)};requestAnimationFrame(tick)}}
 if(RM){seq.forEach(st=>{const el=$('#'+st[0]);el.style.setProperty('--c',CAT[st[1]][1]);el.classList.add('lit')});hn=0;panel(seq[7])}else heroStep();
 
 /* phases */
