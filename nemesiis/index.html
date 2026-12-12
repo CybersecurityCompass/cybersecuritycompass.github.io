@@ -1,1 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anatomy of a NemesIIS attack using ARTEX</title>
+<meta name="claude:search" content="An animated, educational explainer of the NemesIIS ASP.NET vulnerability (CVE-2026-142748), the related IIS flaw CVE-2026-105519, and how the ARTEX agentic offensive framework exploited them. Readers step through the attack chain, fictional industry scenarios for banking, healthcare, retail, government, manufacturing and education, a timeline, a 21-minute post-exploitation replay, an AI agent planner view, a comparison of the two CVEs, a defense simulator comparing virtual patching, patching and key rotation, and a defender playbook. Dark theme with red accents, like a threat intelligence briefing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0c;--bg2:#121216;--panel:#18181d;--line:#2b2b33;--ink:#f4f4f6;--mute:#a4a4b0;--red:#d71920;--red2:#ff4650;--ok:#2fbf9b;--warn:#f2b33d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0 0 .4em;font-weight:800}
+h2{font-size:clamp(28px,4.4vw,44px)}h3{font-size:20px;line-height:1.2}
+p{margin:0 0 1em;max-width:68ch}code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em;overflow-wrap:anywhere}
+section{padding:72px 0;border-top:1px solid var(--line)}.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.lede{color:var(--mute);font-size:17px}.red{color:var(--red2)}.ok{color:var(--ok)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--red2)}button:focus-visible{outline:2px solid var(--red2);outline-offset:2px}button.on{background:var(--red);border-color:var(--red)}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s}.reveal.in{opacity:1;transform:none}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
 
+<style>
+nav.top{position:sticky;top:0;z-index:5;background:rgba(10,10,12,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;gap:18px;align-items:center;height:56px}
+.brand{font:800 17px "Inter Tight";letter-spacing:-.01em;flex:none}.brand b{color:var(--red2)}
+nav.top .links{display:flex;gap:16px;overflow-x:auto;font-size:14px}nav.top a{color:var(--mute);text-decoration:none;white-space:nowrap;flex:none}nav.top a:hover{color:var(--ink)}
+@media(max-width:900px){nav.top{position:static}}
+</style>
+<nav class="top"><div class="wrap"><div class="brand">Threat<b>Explainer</b></div>
+<div class="links scroll"><a href="#chain">Attack chain</a><a href="#week">The week</a><a href="#replay">21-minute replay</a><a href="#artex">How ARTEX thinks</a><a href="#scenarios">Scenarios</a><a href="#exposure">Exposure</a><a href="#iis">Second flaw</a><a href="#keys">Machine keys</a><a href="#playbook">Playbook</a></div></div></nav>
+
+<style>
+.hero{padding:56px 0 64px;background:radial-gradient(900px 500px at 85% 20%,rgba(215,25,32,.22),transparent 60%),var(--bg);border:0}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:40px;align-items:center}
+.heroart{contain:layout}
+.hero h1{font-size:clamp(34px,5.2vw,54px)}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:var(--red2);border:1px solid rgba(255,70,80,.4);border-radius:999px;padding:4px 12px;margin-bottom:18px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.fig b{display:block;font:800 30px "Inter Tight";color:var(--ink)}.fig span{font-size:14px;color:var(--mute)}
+.heroart{background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:10px}
+.heroart svg{width:100%;height:auto;display:block}
+.n rect{fill:#1d1d23;stroke:#3a3a44;stroke-width:1.5;transition:fill .4s,stroke .4s}
+.n text{fill:#cfcfd8;font:600 13px Inter;transition:fill .4s}
+.n.lit rect{fill:#1c1418;stroke:var(--c,var(--red2));stroke-width:2}.n.lit text{fill:#fff}
+.n.cur rect{filter:drop-shadow(0 0 8px var(--c,#ff4650))}
+.wire{stroke:#3a3a44;stroke-width:2;fill:none;transition:stroke .4s}.wire.lit{stroke:var(--c,var(--red2));stroke-dasharray:6 6;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.aout{border-top:1px solid var(--line);margin-top:6px;padding:14px 8px 6px}
+.ahead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.aph{font-size:13px;font-weight:700;color:#0a0a0c;background:var(--c);border-radius:999px;padding:4px 12px;transition:background .4s}
+.arole{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;font-size:13px;color:var(--c);font-weight:600;transition:color .4s}.astep{margin-left:auto;font:600 12px "JetBrains Mono";color:var(--mute)}
+.ado{font:700 clamp(17px,2vw,20px)/1.3 "Inter Tight";margin:12px 0 6px;padding-left:12px;border-left:3px solid var(--c);transition:border-color .4s;overflow:hidden}
+.awhy{font-size:14px;color:var(--mute);padding-left:15px;overflow:hidden}
+.ado.swap,.awhy.swap{animation:swap .45s ease}@keyframes swap{from{opacity:0;transform:translateY(6px)}}
+.aseg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
+.aseg div{font-size:11.5px;color:var(--mute);text-align:center}.aseg i{display:block;height:6px;border-radius:6px;background:#26262d;margin-bottom:5px;position:relative;overflow:hidden}
+.aseg i::after{content:"";position:absolute;inset:0;background:var(--sc);transform:scaleX(0);transform-origin:left;transition:transform .5s}
+.aseg div.done i::after,.aseg div.on i::after{transform:none}.aseg div.on{color:var(--sc);font-weight:700}
+.alog{margin-top:12px;background:#0d0d10;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:12.5px/1.7 "JetBrains Mono",monospace;height:108px;overflow:hidden}
+.alog div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:swap .35s ease}.alog b{font-weight:600}.alog div:not(:last-child){opacity:.5}
+@media(max-width:860px){.hero .wrap{grid-template-columns:1fr}}
+</style>
+<header class="hero"><div class="wrap">
+<div>
+<span class="tag">Active exploitation · December 2026</span>
+<h1>Anatomy of a NemesIIS attack using ARTEX</h1>
+<p class="lede">CVE-2026-142748 (NemesIIS) lets anyone who can reach an IIS server running classic ASP.NET on .NET Framework run code with the web app's permissions in a single request. AI agents from the ARTEX framework then hunted for machine keys, database credentials and other secrets. Patching closes the door; it does not evict anyone already inside.</p>
+<div class="figs">
+<div class="fig"><b>~1 s</b><span>from compile to first ARTEX command on one server</span></div>
+<div class="fig"><b>21 min</b><span>of agent-driven secret hunting that followed</span></div>
+<div class="fig"><b>0</b><span>credentials or user clicks needed: unauthenticated, no user interaction</span></div>
+<div class="fig"><b>2</b><span>separate updates plus a reboot needed to close both flaws</span></div>
+</div>
+</div>
+<div class="heroart">
+<svg id="hero" viewBox="0 0 600 430" role="img" aria-label="Animated diagram: an ARTEX request reaches IIS, the worker process compiles injected code, runs a command, and agents search for secrets">
+<path id="pk" class="wire lit" d="M92 215 C150 215 150 100 210 100"/>
+<g class="n" id="h0"><rect x="14" y="180" width="80" height="70" rx="12"/><text x="54" y="210" text-anchor="middle">ARTEX</text><text x="54" y="228" text-anchor="middle" style="font-size:11px">planner</text></g>
+<circle r="6" fill="#ff4650"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#pk"/></animateMotion></circle>
+<rect x="196" y="40" width="392" height="376" rx="16" fill="none" stroke="#2b2b33" stroke-dasharray="4 6"/>
+<text x="210" y="62" fill="#a4a4b0" style="font:600 12px Inter">IIS server · classic ASP.NET</text>
+<path class="wire" id="w1" d="M320 100 H350"/><path class="wire" id="w2" d="M450 100 H470"/>
+<path class="wire" id="w3" d="M265 120 V170"/>
+<path class="wire" id="w4" d="M390 210 V246 M260 246 H560 M260 246 V270 M360 246 V270 M460 246 V270 M560 246 V270"/>
+<g class="n" id="h1"><rect x="210" y="80" width="110" height="40" rx="9"/><text x="265" y="105" text-anchor="middle">w3wp.exe</text></g>
+<g class="n" id="h2"><rect x="350" y="80" width="100" height="40" rx="9"/><text x="400" y="105" text-anchor="middle">vbc.exe</text></g>
+<g class="n" id="h3"><rect x="470" y="80" width="108" height="40" rx="9"/><text x="524" y="105" text-anchor="middle">App_Web_*.dll</text></g>
+<g class="n" id="h4"><rect x="210" y="170" width="368" height="40" rx="9"/><text x="394" y="195" text-anchor="middle" style="font-family:JetBrains Mono">cmd /c echo artex-7421</text></g>
+<g class="n" id="h5"><rect x="214" y="270" width="92" height="44" rx="9"/><text x="260" y="297" text-anchor="middle">machineKey</text></g>
+<g class="n" id="h6"><rect x="314" y="270" width="92" height="44" rx="9"/><text x="360" y="297" text-anchor="middle">DB hashes</text></g>
+<g class="n" id="h7"><rect x="414" y="270" width="92" height="44" rx="9"/><text x="460" y="297" text-anchor="middle">Azure Arc</text></g>
+<g class="n" id="h8"><rect x="514" y="270" width="70" height="44" rx="9"/><text x="549" y="297" text-anchor="middle">Priv</text></g>
+<g class="n" id="h9"><rect x="210" y="346" width="368" height="44" rx="9"/><text x="394" y="373" text-anchor="middle">Secrets: keys, tokens, connection strings</text></g>
+</svg>
+<div class="aout" id="aout" aria-live="polite">
+<div class="ahead"><span class="aph" id="aph"></span><span class="arole" id="arole"></span><span class="astep" id="astep"></span></div>
+<div class="ado" id="ado"></div>
+<div class="awhy" id="awhy"></div>
+<div class="aseg" id="aseg"></div>
+<div class="alog" id="alog"></div>
+</div>
+</div>
+</div></header>
+
+<style>
+.chain{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:start;margin-top:28px}
+.stage{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:18px}
+.phases{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.phases button{flex:1 1 120px;border-radius:12px;text-align:start;padding:10px 12px;min-height:56px;font-size:14px;line-height:1.25}
+.phases button small{display:block;color:var(--mute);font-weight:500}.phases button.on small{color:#ffd9db}
+.pbar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:14px}.pbar i{display:block;height:100%;width:0;background:var(--red2)}
+.req{font-family:"JetBrains Mono",monospace;font-size:13px;line-height:1.6;background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:#cfcfd8;overflow:hidden}
+.req .hl{color:#fff;background:rgba(215,25,32,.35);border-radius:3px}
+#pinfo{overflow:hidden}.pinfo h3{margin-top:4px}.pinfo ul{padding-left:18px;margin:0;color:var(--mute)}.pinfo li{margin:.3em 0}
+.ctl{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+@media(max-width:860px){.chain{grid-template-columns:1fr}}
+</style>
+<section id="chain"><div class="wrap">
+<h2>The attack chain, in four phases</h2>
+<p class="lede">Microsoft describes the same arc on most compromised hosts. Press play, or tap a phase to study it.</p>
+<div class="chain reveal">
+<div class="stage">
+<div class="phases" id="phases"></div>
+<div class="pbar"><i id="pfill"></i></div>
+<div class="req" id="preq"></div>
+</div>
+<div class="pinfo">
+<div id="pinfo"></div>
+<div class="ctl"><button id="pprev" aria-label="Previous phase">Back</button><button id="pplay" class="on">Pause</button><button id="pnext" aria-label="Next phase">Next</button></div>
+</div>
+</div>
+</div></section>
+
+<style>
+.week{display:grid;grid-template-columns:repeat(6,minmax(170px,1fr));gap:0;margin-top:30px;position:relative}
+.day{padding:0 14px 0 0;position:relative}
+.day .dot{width:16px;height:16px;border-radius:50%;background:var(--bg);border:3px solid var(--line);position:relative;z-index:1;transition:all .5s}
+.day.in .dot{border-color:var(--red2);background:var(--red)}
+.rail{position:absolute;top:7px;left:8px;right:0;height:2px;background:var(--line)}.rail i{display:block;height:100%;width:0;background:var(--red2);transition:width 2.4s ease}
+.day h3{margin:14px 0 2px;font-size:18px}.day .d{font-size:13px;color:var(--mute);margin-bottom:10px}
+.ev{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--red2);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:8px;opacity:0;transform:translateY(10px);transition:all .5s}
+.ev.def{border-left-color:var(--ok)}.ev.dl{border-left-color:var(--warn)}
+.day.in .ev{opacity:1;transform:none}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:12px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+</style>
+<section id="week"><div class="wrap">
+<h2>From patch to federal deadline in five days</h2>
+<p class="lede">Microsoft fixed NemesIIS on Tuesday, December 8. A second, actively exploited IIS flaw needed an out-of-band fix two days later, and CISA set short remediation deadlines for both.</p>
+<div class="scroll"><div class="week" id="weekgrid"><div class="rail"><i id="rail"></i></div></div></div>
+<div class="legend"><span><i style="background:var(--red2)"></i>Attacker activity</span><span><i style="background:var(--ok)"></i>Microsoft response</span><span><i style="background:var(--warn)"></i>CISA KEV deadlines (as reported)</span></div>
+</div></section>
+
+<style>
+.replay{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:32px;margin-top:26px;align-items:start}
+.clock{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center}
+.clock b{display:block;font:800 clamp(48px,8vw,76px) "Inter Tight";color:var(--red2);font-variant-numeric:tabular-nums}
+.clock .bar{height:8px;background:var(--line);border-radius:8px;margin:14px 0;overflow:hidden}.clock .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--red2))}
+.steps{list-style:none;margin:0;padding:0;position:relative}
+.steps li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--line);opacity:.25;transition:opacity .5s}
+.steps li.in{opacity:1}.steps .t{font:600 13px "JetBrains Mono";color:var(--red2);padding-top:2px}
+.steps h3{font-size:16px;margin:0 0 2px}.steps p{margin:0;color:var(--mute);font-size:15px}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+@media(max-width:860px){.replay{grid-template-columns:1fr}}
+</style>
+<section id="replay"><div class="wrap">
+<h2>Server A: 21 minutes inside, replayed</h2>
+<p class="lede">The clearest case in Microsoft's report. ARTEX tags its commands with its own name and an intent number, which is how analysts tied the activity to the framework.</p>
+<div class="replay">
+<div class="clock"><span class="mono" style="color:var(--mute)">Time since first compile</span><b id="clk">00:00</b><div class="bar"><i id="clkbar"></i></div><button id="replaybtn">Replay</button></div>
+<div><ol class="steps" id="steps"></ol>
+<p class="note">Order follows Microsoft's narrative. Only the first two offsets (0 and about 1 second) and the 21-minute span are published; the stages in between are shown in sequence, not to scale. The report does not say whether any search succeeded.</p></div>
+</div>
+</div></section>
+
+<style>
+.artex{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;margin-top:26px;align-items:start}
+.tree{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:20px}
+.planner{background:var(--red);color:#fff;border-radius:12px;padding:12px 16px;font-weight:600;text-align:center}
+.planner small{display:block;font-weight:500;opacity:.85}
+.tabs{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}.tabs button{flex:1 1 60px}
+.intents{list-style:none;margin:0;padding:0 0 0 22px;border-left:2px dashed #4a4a55}
+.intents li{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px;opacity:0;transform:translateX(-10px);transition:all .45s}
+.intents li::before{content:"";position:absolute;left:-24px;top:50%;width:20px;border-top:2px dashed #4a4a55}
+.intents li.in{opacity:1;transform:none}.intents li b{color:var(--red2);font-family:"JetBrains Mono";font-size:12px;margin-right:6px}
+.intents li.blk{border-color:var(--ok)}.intents li.blk b{color:var(--ok)}
+.goal{margin-top:12px;font-size:14px;color:var(--mute)}
+.facts{display:grid;gap:12px}.facts div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.facts h3{font-size:16px;margin:0 0 4px}.facts p{margin:0;color:var(--mute);font-size:15px}
+@media(max-width:860px){.artex{grid-template-columns:1fr}}
+</style>
+<section id="artex"><div class="wrap">
+<h2>How ARTEX thinks: one exploit, four different intrusions</h2>
+<p class="lede">ARTEX invents no new techniques. A planner hands short tasks, called intents, to worker agents, which drive ordinary penetration-testing tools and adapt to what each server exposes.</p>
+<div class="artex">
+<div class="tree reveal">
+<div class="planner">Planner agent<small>chooses the next intent from what it just learned</small></div>
+<div class="tabs" id="tabs"></div>
+<ul class="intents" id="intents"></ul>
+<div class="goal" id="goal"></div>
+</div>
+<div class="facts reveal">
+<div><h3>Agentic offensive framework (AOF)</h3><p>Combines scanning, exploitation and post-breach activity into fast, repeatable workflows that adapt when a first attempt fails.</p></div>
+<div><h3>Not new</h3><p>State-backed and criminal groups used it in earlier campaigns, per Microsoft's November 25 report. Microsoft also saw other, unidentified frameworks in this wave.</p></div>
+<div><h3>Telltale marker</h3><p>Commands such as <code>echo artex-7421</code> carry the framework name plus an intent number, giving defenders a direct indicator.</p></div>
+<div><h3>Who is behind it</h3><p>Not established. Microsoft's analysis names no group.</p></div>
+</div>
+</div>
+</div></section>
+
+<style>
+.vtabs{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 18px}
+.sc{background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:22px}
+.schead{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.schead h3{font-size:clamp(22px,3vw,28px);margin:0}.schead p{margin:6px 0 0;color:var(--mute)}
+.badge{flex:none;font-size:13px;font-weight:600;border:1px solid var(--red2);color:var(--red2);border-radius:999px;padding:6px 12px}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:22px 0;position:relative}
+.fs{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;opacity:.28;transform:translateY(8px);transition:all .5s}
+.fs.in{opacity:1;transform:none}.fs.cur{border-color:var(--red2);box-shadow:0 0 0 1px var(--red2),0 10px 30px rgba(215,25,32,.25)}
+.fs .k{font:600 12px "JetBrains Mono";color:var(--red2)}.fs h4{margin:4px 0;font:700 15px Inter}.fs p{margin:0;font-size:14px;color:var(--mute)}
+.fs.def .k{color:var(--ok)}.fs.def.cur{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
+.sline{height:4px;background:var(--line);border-radius:4px;overflow:hidden}.sline i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--red2),var(--ok));transition:width .6s}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.sgrid div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.sgrid h4{margin:0 0 6px;font:700 15px Inter}.sgrid ul{margin:0;padding-left:18px;color:var(--mute);font-size:14px}.sgrid li{margin:.25em 0}
+.fic{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:960px){.flow{grid-template-columns:minmax(0,1fr)}.sgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="scenarios"><div class="wrap">
+<h2>Six fictional scenarios: the same exploit, a different target in each industry</h2>
+<p class="lede">ARTEX adapts to whatever each server exposes, so the damage depends on what your IIS server holds and what it can reach. Each scenario follows one of the patterns Microsoft saw on Servers A to D.</p>
+<div class="vtabs" id="vtabs"></div>
+<div class="sc reveal" id="sc">
+<div class="schead"><div><h3 id="scT"></h3><p id="scS"></p></div><span class="badge" id="scB"></span></div>
+<div class="flow" id="scF"></div>
+<div class="sline"><i id="scL"></i></div>
+<div class="sgrid" id="scG"></div>
+<div class="ctl"><button id="scR">Replay scenario</button></div>
+</div>
+<p class="fic">Fictional training scenarios: the organizations, systems and outcomes are invented. The attack steps match techniques in Microsoft's analysis.</p>
+</div></section>
+
+<style>
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:26px}
+.cv{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;border-top:4px solid var(--red)}
+.cv.b{border-top-color:var(--warn)}
+.cv h3{margin:0 0 2px}.cv .sub{color:var(--mute);font-size:14px;margin-bottom:12px}
+.cv dl{margin:0}.cv dt{font-size:13px;color:var(--mute);margin-top:12px}.cv dd{margin:2px 0 0;font-size:15px}
+.cv dt,.cv dd{opacity:0;transform:translateY(8px);transition:all .45s}.cmp.in dt,.cmp.in dd{opacity:1;transform:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.chip{border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;background:var(--bg2);opacity:0;transform:scale(.9);transition:all .4s}.chip.in{opacity:1;transform:none;border-color:var(--red2)}
+@media(max-width:760px){.cmp{grid-template-columns:1fr}}
+</style>
+<section id="exposure"><div class="wrap">
+<h2>Two flaws, two updates, one reboot</h2>
+<p class="lede">Microsoft stresses that each vulnerability has its own update and one does not fix the other. Any server running ASP.NET on IIS with .NET Framework 3.5 or 4.x can be exposed to NemesIIS, even with the default configuration.</p>
+<div class="chips" id="chips"></div>
+<div class="cmp reveal" id="cmp"></div>
+</div></section>
+
+<style>
+.desync{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:22px;margin-top:26px}
+.url{font:600 clamp(12px,1.6vw,15px) "JetBrains Mono";background:#0d0d10;border:1px solid var(--line);border-radius:10px;padding:14px;overflow-wrap:anywhere}
+.url span{transition:background .4s,color .4s;border-radius:3px}.url .a.lit{background:rgba(47,191,155,.25);color:#bff3e4}.url .b.lit{background:rgba(215,25,32,.35);color:#fff}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+.lane{border:1px solid var(--line);border-radius:14px;padding:16px;opacity:.3;transition:opacity .5s,border-color .5s}
+.lane.lit{opacity:1}.lane.a.lit{border-color:var(--ok)}.lane.b.lit{border-color:var(--red2)}
+.lane .mono{display:block;margin:6px 0 10px;color:#fff}.lane p{margin:0;color:var(--mute);font-size:15px}
+.verdict{margin-top:18px;padding:14px 16px;border-radius:12px;background:rgba(215,25,32,.14);border:1px solid rgba(255,70,80,.4);opacity:0;transition:opacity .6s}.verdict.lit{opacity:1}
+@media(max-width:700px){.split{grid-template-columns:1fr}}
+</style>
+<section id="iis"><div class="wrap">
+<h2>The second flaw: one URL, two different answers</h2>
+<p class="lede">CVE-2026-105519 is in IIS itself, fixed by an out-of-band update on December 10 after Microsoft found it exploited. Crafted cookieless paths make authorization check one path while the handler runs another. It needs Forms authentication with configuration-based access rules on a protected endpoint.</p>
+<div class="desync reveal">
+<div class="url" id="url"><span>GET /app/(X(A))/</span><span class="b">secret/h.ashx</span><span>/…/..?\..\…\</span><span class="a">WebResource.axd</span><span>?id=7</span></div>
+<div class="split">
+<div class="lane a" id="la"><h3>Authorization sees</h3><span class="mono">Request.Path = /app/WebResource.axd</span><p>A public resource, so the request is allowed through.</p></div>
+<div class="lane b" id="lb"><h3>Handler runs</h3><span class="mono">Request.FilePath = /app/secret/h.ashx</span><p>A protected handler executes without the caller ever signing in.</p></div>
+</div>
+<div class="verdict" id="verdict"><b>Result:</b> access-restriction bypass, possible information or memory disclosure, crashes, and in some configurations code execution or machine-key extraction. Nothing lands on disk, so IIS request logs are the main evidence. Microsoft assesses it is "highly likely" attackers will use agentic frameworks against it too.</div>
+<div class="ctl"><button id="desyncbtn">Replay</button></div>
+</div>
+</div></section>
+
+<style>
+.keys{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:28px;margin-top:26px;align-items:start}
+.kstage{background:radial-gradient(600px 300px at 80% 50%,rgba(215,25,32,.10),transparent 70%),var(--bg2);border:1px solid var(--line);border-radius:18px;padding:12px;position:relative;overflow:hidden}
+.kstage svg{width:100%;height:auto;display:block}
+.kt{fill:#cfcfd8;font:600 14px Inter}.km{fill:#a4a4b0;font:500 12px Inter}.kbox{fill:#1d1d23;stroke:#3a3a44;stroke-width:1.5}
+.lane{stroke:#33333c;stroke-width:2;stroke-dasharray:5 7;animation:flow 1.2s linear infinite}
+#edge rect.f{transition:fill .5s,stroke .5s,opacity .5s}#edge.on rect.f{animation:glow 1.8s ease-in-out infinite}
+@keyframes glow{50%{stroke-opacity:.35;fill-opacity:.55}}
+#srv rect.f{transition:stroke .3s,fill .3s}#srv.hit rect.f{stroke:#ff4650;fill:#2a0a0d}#srv.safe rect.f{stroke:#2fbf9b}
+.chipk{transition:fill .4s,stroke .4s}.flip{animation:flip .6s ease;transform-box:fill-box;transform-origin:center}
+@keyframes flip{50%{transform:scaleY(0)}}
+.kmodes{display:flex;flex-wrap:wrap;gap:8px;margin:14px 2px 4px}.kmodes button{font-size:14px;padding:0 14px}
+.kmsg{overflow:hidden;font-size:16px;margin:0}
+.layers{display:grid;gap:8px;margin:16px 0}
+.layer{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;transition:border-color .4s,opacity .4s;opacity:.45}
+.layer.on{opacity:1;border-color:var(--ok)}.layer i{width:28px;height:28px;border-radius:50%;border:2px solid #4a4a55;display:grid;place-items:center;font-style:normal;font-size:14px;transition:all .4s}
+.layer.on i{background:var(--ok);border-color:var(--ok);color:#06231b}.layer b{display:block;font-size:15px}.layer span{font-size:13px;color:var(--mute)}
+.orows{display:grid;gap:8px;margin-top:12px}
+.orow{min-height:72px;align-items:center;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:10px;font-size:14px;background:#0d0d10;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.orow .res{color:var(--mute);transition:color .3s}.orow .res.bad{color:var(--red2)}.orow .res.good{color:var(--ok)}.orow .res.pop{animation:pop .45s ease}
+@keyframes pop{40%{transform:scale(1.06)}}
+@media(max-width:960px){.keys{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="keys"><div class="wrap">
+<h2>Why patching alone does not evict an attacker</h2>
+<p class="lede">ASP.NET signs and encrypts ViewState and authentication cookies with a pair of machine keys. Once copied, those keys let an attacker forge a validly signed payload and run code again without the original exploit. In Microsoft's words, "patching alone does not remove attacker access gained with stolen keys." Compare five defensive postures against two attacks, including the virtual patch route for legacy servers that cannot be updated.</p>
+<div class="keys reveal">
+<div>
+<div class="kstage">
+<svg id="ksvg" viewBox="0 0 640 330" role="img" aria-label="Simulator: an exploit request and a forged ViewState travel from the attacker through an optional virtual patch at the edge to an IIS server, and are blocked, rejected or executed depending on the chosen defenses">
+<line class="lane" x1="118" y1="125" x2="480" y2="125"/><line class="lane" x1="118" y1="215" x2="480" y2="215"/>
+<text class="km" x="130" y="104">Attack 1 · exploit request</text>
+<text class="km" x="130" y="194">Attack 2 · forged ViewState</text>
+<g><rect class="kbox" x="16" y="110" width="100" height="120" rx="14"/><text class="kt" x="66" y="160" text-anchor="middle">Attacker</text><text class="km" x="66" y="180" text-anchor="middle">ARTEX</text><text class="km" x="66" y="197" text-anchor="middle" fill="#ff4650">🔑 old key</text></g>
+<g id="edge"><rect class="f" x="330" y="56" width="40" height="250" rx="12" fill="rgba(47,191,155,.18)" stroke="#2fbf9b" stroke-width="2"/><text id="edgeL" class="km" x="350" y="44" text-anchor="middle">Virtual patch</text></g>
+<g id="srv"><rect class="f kbox" x="482" y="40" width="144" height="276" rx="16"/><text class="kt" x="554" y="66" text-anchor="middle">IIS server</text>
+<rect id="cp" class="chipk" x="490" y="244" width="128" height="28" rx="8" fill="#26262d" stroke="#3a3a44"/><text id="cpt" x="554" y="263" text-anchor="middle" style="font:600 11px Inter;fill:#fff">NemesIIS: vulnerable</text>
+<rect id="ck" class="chipk" x="490" y="278" width="128" height="28" rx="8" fill="#26262d" stroke="#3a3a44"/><text id="ckt" x="554" y="297" text-anchor="middle" style="font:600 11px JetBrains Mono;fill:#fff">machineKey: OLD</text>
+<text id="sv1" x="554" y="130" text-anchor="middle" style="font:700 13px Inter;opacity:0"></text>
+<text id="sv2" x="554" y="220" text-anchor="middle" style="font:700 13px Inter;opacity:0"></text></g>
+<g id="fx"></g>
+<g id="pk1"><rect x="-52" y="-15" width="104" height="30" rx="15" fill="#3a0c10" stroke="#ff4650"/><text x="0" y="5" text-anchor="middle" style="font:600 12px Inter;fill:#fff">exploit</text></g>
+<g id="pk2"><rect x="-52" y="-15" width="104" height="30" rx="15" fill="#3a0c10" stroke="#ff4650"/><text x="0" y="5" text-anchor="middle" style="font:600 12px Inter;fill:#fff">ViewState 🔑</text></g>
+</svg>
+</div>
+<div class="kmodes" id="kmodes"></div>
+<div class="orows"><div class="orow"><b>Attack 1 · exploit</b><span class="res" id="r1">…</span></div><div class="orow"><b>Attack 2 · forged ViewState</b><span class="res" id="r2">…</span></div></div>
+</div>
+<div>
+<p class="kmsg" id="kmsg"></p>
+<div class="layers" id="layers"></div>
+<button id="ktour" class="on">Touring all postures · Stop</button>
+<p class="note">A virtual patch is a WAF or IPS rule that blocks the exploit's request shape before it reaches the server, such as Microsoft's Azure WAF rules for each CVE. Microsoft calls these temporary controls that may not cover every exploit variant and do not replace the updates. In a web farm, deploy the same new key pair to every node; "key generation alone is not completed rotation."</p>
+</div>
+</div>
+</div></section>
+
+<style>
+.pb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:26px;counter-reset:s}
+.pbi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px 16px 58px;position:relative;cursor:pointer;transition:border-color .3s}
+.pbi::before{counter-increment:s;content:counter(s);position:absolute;left:16px;top:16px;width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;font:700 14px Inter;display:grid;place-items:center}
+.pbi.done{border-color:var(--ok)}.pbi.done::before{content:"✓";background:var(--ok)}
+.pbi h3{font-size:17px;margin:0 0 4px}.pbi p{margin:0;color:var(--mute);font-size:15px}
+.pbi input{position:absolute;opacity:0;pointer-events:none}
+.prog{margin-top:16px;font-size:14px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;margin-top:18px;font-size:15px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600;font-size:13px}
+@media(max-width:760px){.pb{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<section id="playbook"><div class="wrap">
+<h2>Defender playbook: patch, reboot, hunt, rotate</h2>
+<p class="lede">Steps from Microsoft's guidance. Tap each one as you complete it.</p>
+<div class="pb" id="pb"></div>
+<div class="prog" id="prog"></div>
+<h3 style="margin-top:44px">What exploitation looks like in your telemetry</h3>
+<table class="stack">
+<thead><tr><th>Flaw</th><th>Where to look</th><th>Signals</th></tr></thead>
+<tbody>
+<tr><td>CVE-2026-142748 (NemesIIS)</td><td>Host and EDR telemetry</td><td><code>w3wp.exe</code> spawning <code>vbc.exe</code>, an <code>App_Web_*.dll</code> load, then an unexpected child process within seconds; discovery commands such as whoami, netstat -ano, net user</td></tr>
+<tr><td>CVE-2026-105519</td><td>IIS, WAF and SIEM request logs</td><td>Cookieless <code>(X(</code> markers, traversal such as <code>/..?</code> or <code>%2e%2e</code>, <code>WebResource.axd</code>, plus unexpected protected-page access, IIS errors or crashes</td></tr>
+<tr><td>ARTEX</td><td>Command lines</td><td>Strings carrying the framework name and an intent number, for example <code>artex-7421</code></td></tr>
+<tr><td>Persistence and tooling</td><td>Files, Exchange, command lines</td><td>Web shells such as <code>sh.aspx</code>, abused Exchange transport agents, <code>certutil.exe</code> decoding or downloading payloads</td></tr>
+</tbody></table>
+<p class="note">A suspicious request or child process alone does not confirm exploitation; legitimate ASP.NET compilation can match. Treat hits as leads.</p>
+</div></section>
+
+<style>
+footer{padding:48px 0 64px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer a{color:var(--ink)}footer ul{padding-left:18px}
+</style>
+<footer><div class="wrap">
+<h3 style="color:var(--ink)">Sources</h3>
+<ul>
+<li><a href="https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/">Microsoft Security Blog: Critical ASP.NET and IIS vulnerabilities, exploitation, mitigation, and Microsoft guidance (Dec 11, 2026)</a></li>
+<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA Known Exploited Vulnerabilities catalog</a> (federal remediation deadlines)</li>
+<li><a href="https://www.trendaisecurity.com/en-us/resources-insights/trendai-security-blog/nemesiis-iis2bleed-exchange-owa-zero-day">NemesIIS and Exchange OWA zero-days: patch and protect (TrendAI security blog)</a></li>
+<li><a href="https://success.trendmicro.com/en-US/solution/KA-0025508">Security alert KA-0025508: Microsoft IIS / ASP.NET unauthenticated remote code execution, CVE-2026-142748 and CVE-2026-105519 (Trend Micro)</a></li>
+</ul>
+<p>Educational summary of public reporting. Always confirm patch status against the Microsoft Security Update Guide.</p>
+</div></footer>
+
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const $=s=>document.querySelector(s);
+
+/* hero loop */
+const CAT={deliver:['Deliver','#36b3ff'],exec:['Execute','#f2b33d'],hunt:['Hunt secrets','#c77dff'],esc:['Escalate','#ff7a45'],goal:['Objective','#ff4650']};
+const CK=Object.keys(CAT);
+const seq=[
+ ['h0','deliver','Planner agent','Picks a target and fires one crafted POST carrying inline VB code','No credentials, no user clicks: a single unauthenticated request.','plan → target IIS, send exploit'],
+ ['h1','deliver','Exploit request','The request reaches the IIS worker process, w3wp.exe','Any existing .aspx page can be the entry point.','POST /…/(X(A))/…/default.aspx'],
+ ['w1','exec'],
+ ['h2','exec','ASP.NET runtime','vbc.exe compiles source that the attacker shaped through the path','Host signal: w3wp.exe spawning vbc.exe.','w3wp.exe → vbc.exe'],
+ ['w2','exec'],
+ ['h3','exec','ASP.NET runtime','App_Web_*.dll loads inside w3wp.exe; attacker code now runs with the app\'s permissions','Host signal: an App_Web_*.dll load followed by child processes.','load App_Web_default.aspx.*.dll'],
+ ['w3','exec'],
+ ['h4','exec','Worker agent · intent 7421','Execution probe about 1 second after compile: echo artex-7421','The framework name plus an intent number in a command line is a direct indicator.','cmd /c echo artex-7421'],
+ ['w4','hunt','Planner agent','Fans out worker agents for the next 21 minutes','Each intent is a short task chosen from what the last one revealed.','plan → explore app context'],
+ ['h5','hunt','Worker agent','Searches application configuration for machineKey settings','Stolen keys let attackers forge ViewState and cookies even after patching.','search config: machineKey'],
+ ['h6','hunt','Worker agent','Runs account and password-hash database queries','Exposes stored user data and reusable credentials.','sql: accounts, password hashes'],
+ ['h7','esc','Worker agent','Probes the local Azure Arc identity endpoint','Tests whether access can extend into cloud identity.','probe: local Arc identity endpoint'],
+ ['h8','esc','Worker agent','Runs privilege tools to test escape from the app pool','Higher privileges open the domain and other servers.','exec: privilege tooling'],
+ ['h9','goal','Planner agent','Collects secrets that outlive the patch','The fix is patch, reboot and rotate keys and credentials.','result: keys, tokens, connection strings']
+];
+$('#aseg').innerHTML=CK.map(k=>`<div data-k="${k}" style="--sc:${CAT[k][1]}"><i></i>${CAT[k][0]}</div>`).join('');
+const NSTEPS=seq.filter(x=>x[2]).length;let hi=0,hn=0;const logEl=$('#alog');
+function panel(st){const [id,c,role,doing,why,log]=st,col=CAT[c][1],ao=$('#aout');ao.style.setProperty('--c',col);
+ $('#aph').textContent=CAT[c][0];$('#arole').textContent=role;$('#astep').textContent=`${++hn} / ${NSTEPS}`;
+ for(const [e,t] of [['#ado',doing],['#awhy',why]]){const el=$(e);el.textContent=t;el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}
+ const ci=CK.indexOf(c);document.querySelectorAll('#aseg div').forEach((d,i)=>{d.classList.toggle('on',i===ci);d.classList.toggle('done',i<ci)});
+ const line=document.createElement('div');line.innerHTML=`<b style="color:${col}">[${CAT[c][0].toLowerCase()}]</b> `;line.append(log);logEl.append(line);while(logEl.children.length>4)logEl.firstChild.remove()}
+function heroStep(){
+ if(hi>=seq.length){document.querySelectorAll('#hero .lit:not(#pk),#hero .cur').forEach(e=>e.classList.remove('lit','cur'));hi=0;hn=0;logEl.innerHTML='';return setTimeout(heroStep,900)}
+ const st=seq[hi++],el=$('#'+st[0]);el.style.setProperty('--c',CAT[st[1]][1]);el.classList.add('lit');
+ document.querySelectorAll('#hero .cur').forEach(e=>e.classList.remove('cur'));
+ if(st[2]){el.classList.add('cur');panel(st)}
+ setTimeout(heroStep,hi>=seq.length?4200:st[2]?2300:500);
+}
+if(RM){seq.forEach(st=>{const el=$('#'+st[0]);el.style.setProperty('--c',CAT[st[1]][1]);el.classList.add('lit')});hn=0;panel(seq[7])}else heroStep();
+
+/* phases */
+const P=[
+ {n:'Probe',s:'Broad internet scanning',req:'GET /<span class="hl">(X(A))</span>/default.aspx/<span class="hl">..%2e%2e</span>/…\nHost: target.example\n\n# cheap, mass requests with odd path\n# constructs and traversal sequences\n# looking for parser and compiler edge cases',h:'Find vulnerable IIS and ASP.NET servers',b:['Low-cost requests sweep the internet','Abnormal paths, traversal sequences, encoded payload fragments','Any server running ASP.NET on .NET Framework 3.5 or 4.x can be exposed, even with default configuration']},
+ {n:'Exploit',s:'One request, code runs',req:'POST /EWS/<span class="hl">(X(A))</span>/",1)\n<span class="hl">#If P=0\nEnd Sub\nPublic Class ASP\n  Shared Sub New</span>\n    …searches and writes results back…\n    r.Write(o.ToString) : r.End\n[…]/.. /[…]/default.aspx/…',h:'Inject code into runtime compilation',b:['Path manipulation plus inline VB code shapes the source ASP.NET generates','w3wp.exe runs vbc.exe and loads App_Web_*.dll','Any existing .aspx page can be the target; Exchange, SharePoint and third-party ASP.NET apps are in scope']},
+ {n:'Check',s:'Confirm and profile',req:'w3wp.exe → cmd.exe /c <span class="hl">whoami</span>\nw3wp.exe → <span class="hl">hostname</span>\nw3wp.exe → <span class="hl">ipconfig</span>\nw3wp.exe → <span class="hl">tasklist</span>\nw3wp.exe → <span class="hl">netstat -ano</span>\nw3wp.exe → <span class="hl">net user</span>\nw3wp.exe → <span class="hl">route print</span>',h:'Prove execution and map the host',b:['Lightweight discovery commands run straight from the IIS worker','Runs with the web application\'s permissions','These child processes are a key hunting signal']},
+ {n:'Objective',s:'Persist and steal',req:'search web.config → <span class="hl">machineKey</span>\nsearch binaries → <span class="hl">Vault token</span>, connStr\nwrite → <span class="hl">sh.aspx</span> (web shell)\nfetch → <span class="hl">GodPotato</span>, PrintSpoofer\nprobe → SMB, Redis, NETLOGON, SYSVOL',h:'Follow-on goals vary by operator',b:['Web shells for persistence','Harvesting ASP.NET machine keys and app secrets','Lateral movement toward domain resources','Servers with strong evidence of exploitation need a full compromise assessment']}
+];
+let pi=0,pt=null,playing=!RM;
+$('#phases').innerHTML=P.map((p,i)=>`<button data-i="${i}">${i+1}. ${p.n}<small>${p.s}</small></button>`).join('');
+function showP(i){pi=(i+P.length)%P.length;const p=P[pi];
+ document.querySelectorAll('#phases button').forEach((b,j)=>b.classList.toggle('on',j===pi));
+ $('#preq').innerHTML=p.req;$('#pinfo').innerHTML=`<h3>${p.h}</h3><ul>${p.b.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+ const f=$('#pfill');f.style.transition='none';f.style.width='0';
+ if(playing){f.offsetWidth;f.style.transition='width 6s linear';f.style.width='100%';clearTimeout(pt);pt=setTimeout(()=>showP(pi+1),6000)}
+}
+$('#phases').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showP(+b.dataset.i)});
+$('#pprev').onclick=()=>showP(pi-1);$('#pnext').onclick=()=>showP(pi+1);
+const pp=$('#pplay');pp.textContent=playing?'Pause':'Play';pp.classList.toggle('on',playing);
+pp.onclick=()=>{playing=!playing;pp.textContent=playing?'Pause':'Play';pp.classList.toggle('on',playing);clearTimeout(pt);showP(pi)};
+showP(0);
+
+/* week */
+const W=[
+ {d:'25 Nov',h:'Before the wave',e:[['','Microsoft reports state-backed and criminal groups already using the ARTEX framework']]},
+ {d:'Tue 8 Dec',h:'Patch Tuesday',e:[['def','Microsoft ships the .NET Framework fix for CVE-2026-142748 (NemesIIS)']]},
+ {d:'Thu 10 Dec',h:'Emergency fix',e:[['def','Out-of-band update for a second IIS flaw, CVE-2026-105519']]},
+ {d:'Fri 11 Dec',h:'Analysis lands',e:[['','Microsoft reports active exploitation of both CVEs and ARTEX use in many NemesIIS attacks'],['def','Microsoft publishes guidance, detections and hunting queries']]},
+ {d:'Sat 12 Dec',h:'Deadline',e:[['dl','CISA KEV deadline for federal agencies to fix NemesIIS']]},
+ {d:'Sun 13 Dec',h:'Deadline',e:[['dl','CISA deadline for CVE-2026-105519']]}
+];
+$('#weekgrid').insertAdjacentHTML('beforeend',W.map(w=>`<div class="day"><div class="dot"></div><h3>${w.h}</h3><div class="d">${w.d}</div>${w.e.map(([c,t])=>`<div class="ev ${c}">${t}</div>`).join('')}</div>`).join(''));
+
+/* replay */
+const S=[['t+0','Compile','w3wp.exe launches vbc.exe and compiles the injected code'],['t+1s','Execution probe','cmd /c echo artex-7421 confirms code runs and labels the intent'],['then','Secret hunting','Configuration searches target application settings, including machineKey'],['then','Data grab','Database commands attempt account and password-hash queries'],['then','Cloud identity','Probes of a local Azure Arc identity endpoint'],['then','Escalation test','Privilege tools test whether access can extend beyond the app'],['t+21m','Activity ends','Report does not state whether any search succeeded']];
+$('#steps').innerHTML=S.map(s=>`<li><span class="t">${s[0]}</span><div><h3>${s[1]}</h3><p>${s[2]}</p></div></li>`).join('');
+let rT=null;
+function replay(){clearInterval(rT);const li=[...document.querySelectorAll('#steps li')];li.forEach(l=>l.classList.remove('in'));
+ if(RM){li.forEach(l=>l.classList.add('in'));$('#clk').textContent='21:00';$('#clkbar').style.width='100%';return}
+ let s=0;const total=21*60,dur=9000,t0=performance.now();
+ rT=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/dur),sec=Math.round(k*total);
+  $('#clk').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+  $('#clkbar').style.width=k*100+'%';
+  const th=[0,.01,.12,.3,.5,.7,1];li.forEach((l,i)=>l.classList.toggle('in',k>=th[i]));
+  if(k>=1){li.forEach(l=>l.classList.add('in'));clearInterval(rT)}},60);
+}
+$('#replaybtn').onclick=replay;
+
+/* artex */
+const A={
+ A:{g:'Objective: application secrets and credentials (see replay above).',i:[['probe','echo artex-7421'],['search','machineKey in config'],['query','account and password-hash data'],['probe','Azure Arc identity endpoint'],['escalate','privilege tools']]},
+ B:{g:'Objective: pivot from app secrets toward the Windows domain.',i:[['search','config and binaries for HashiCorp Vault refs'],['search','tokens and connection strings'],['discover','DNS and domain discovery'],['lateral','credentialed access to IPC$, NETLOGON, SYSVOL']]},
+ C:{g:'Objective: persistence and a network foothold.',i:[['persist','srv.exe writes web shell sh.aspx in Office Web Apps root'],['inspect','file-inspection commands'],['network','DNS and TCP probing'],['network','TCP connection and initial stream read']]},
+ D:{g:'Objective: escalate, then reach data stores. Security controls blocked parts of this, including GodPotato.',i:[['escalate','fetch PrintSpoofer'],['blocked','GodPotato blocked'],['creds','look for credential material'],['lateral','access SMB shares'],['probe','Redis with credential-like arguments, repeated']]}
+};
+$('#tabs').innerHTML=Object.keys(A).map(k=>`<button data-k="${k}">Server ${k}</button>`).join('');
+let aT=[];
+let curA='A';
+function showA(k){curA=k;aT.forEach(clearTimeout);aT=[];document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+ const a=A[k];$('#intents').innerHTML=a.i.map(([t,x])=>`<li class="${t==='blocked'?'blk':''}"><b>intent·${t}</b>${x}</li>`).join('');$('#goal').textContent=a.g;
+ [...document.querySelectorAll('#intents li')].forEach((l,i)=>RM?l.classList.add('in'):aT.push(setTimeout(()=>l.classList.add('in'),250+i*420)));
+}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showA(b.dataset.k)});
+showA('A');
+
+/* scenarios */
+const SC=[
+ {v:'Banking',t:'Regional bank: online banking portal',s:'An ASP.NET Web Forms customer portal on a load-balanced IIS farm, with a SQL Server back end.',b:'Mirrors Server A',
+  f:[['Entry','One crafted POST to the login page; w3wp.exe compiles it and runs echo artex-…'],['Foothold','Code runs as the portal app pool, with read access to web.config and its connection strings'],['Agent intents','machineKey search, then queries against customer and password-hash tables'],['Impact','Stolen keys let attackers forge sign-in cookies and ViewState, even after the patch'],['Defender move','Patch, reboot, rotate the same new key pair across every farm node, rotate DB credentials, force sign-out']],
+  g:[['Hunt for',['w3wp.exe → vbc.exe → cmd.exe chains on farm nodes','Database queries from the app pool account outside normal patterns','Command lines containing artex-']],['Crown jewels',['Machine keys protecting customer sessions','Password hashes and account data','Core-banking connection strings']],['Business risk',['Account takeover through forged sessions','Fraud and customer notification','Regulator reporting']]]},
+ {v:'Healthcare',t:'Hospital network: patient portal on SharePoint',s:'A SharePoint Server farm for patient documents and lab results, joined to the hospital domain.',b:'Mirrors Server B',
+  f:[['Entry','Exploit hits a SharePoint .aspx page on the internet-facing web front end'],['Foothold','Agents search config files and binaries for Vault references, tokens and connection strings'],['Agent intents','DNS and domain discovery, then credentialed access to IPC$, NETLOGON and SYSVOL'],['Impact','A path from a web server to the domain, close to clinical systems and backups'],['Defender move','Patch and reboot, keep SharePoint AMSI on, rotate service secrets, review domain access from web front ends']],
+  g:[['Hunt for',['SMB sessions from web front ends to domain controllers','Reads of SYSVOL or NETLOGON by the farm account','Defender alerts for SharePoint web shell behavior']],['Crown jewels',['Patient records and lab results','Service account and Vault tokens','Domain credentials']],['Business risk',['Patient data exposure','Ransomware staging inside the domain','Disruption of clinical operations']]]},
+ {v:'Retail',t:'E-commerce retailer: legacy checkout site',s:'A third-party ASP.NET storefront on .NET Framework 4.x, running on a single IIS server.',b:'Mirrors Server C',
+  f:[['Entry','Exploit targets a product page; any existing .aspx page works'],['Foothold','Agent tries to write a web shell, sh.aspx, under the site root'],['Agent intents','File inspection, DNS and TCP probes, then an outbound connection test'],['Impact','The web shell survives patching and could be used to tamper with checkout pages'],['Defender move','Compare site files to a known-good build, remove shells, patch and reboot, then reopen']],
+  g:[['Hunt for',['New or changed .aspx files in web roots','Outbound connections from w3wp.exe','Defender alerts: "Possible web shell installation"']],['Crown jewels',['Checkout and payment pages','Customer accounts','Order database credentials']],['Business risk',['Payment page skimming','Brand damage at peak season','Card-industry compliance findings']]]},
+ {v:'Government',t:'Ministry: citizen services and Exchange',s:'An on-premises Exchange Server that publishes EWS and webmail for staff.',b:'Mirrors Microsoft\'s Exchange artifact',
+  f:[['Entry','A single POST to /EWS/ with injected VB code'],['Foothold','Injected code searches for the Exchange Auth Certificate'],['Agent intents','Export the certificate and its private key in the HTTP response'],['Impact','With the private key, attackers may forge tokens trusted by Exchange to read mail'],['Defender move','Patch and reboot, keep Exchange AMSI on, treat the Auth Certificate as exposed and replace it, review mailbox access']],
+  g:[['Hunt for',['Unusual /EWS/ requests with (X( markers','w3wp.exe in the Exchange app pool spawning processes','Defender alert: "Suspicious w3wp.exe activity in Exchange"']],['Crown jewels',['Exchange Auth Certificate private key','Officials\' mailboxes','Transport agents (a persistence route)']],['Business risk',['Email espionage','Leaks of sensitive policy work','Loss of public trust']]]},
+ {v:'Manufacturing',t:'Manufacturer: supplier portal in the DMZ',s:'An IIS supplier portal with a Redis cache and SMB file shares used for drawings and orders.',b:'Mirrors Server D',
+  f:[['Entry','Exploit lands on the supplier portal\'s login page'],['Foothold','Agent fetches PrintSpoofer and GodPotato to escalate past the app pool'],['Agent intents','Looks for credentials, scans SMB shares, probes Redis with credential-like arguments'],['Impact','EDR blocks GodPotato, but the agent keeps trying other routes toward plant networks'],['Defender move','Patch and reboot, keep EDR in block mode, cut DMZ access to Redis and SMB, rotate exposed secrets']],
+  g:[['Hunt for',['Privilege-escalation tools under w3wp.exe','certutil.exe downloads or decoding','Repeated Redis connections from the web tier']],['Crown jewels',['Engineering drawings and supplier orders','Shared service credentials','Routes toward OT-adjacent networks']],['Business risk',['Intellectual property theft','Production disruption','Supply chain partner exposure']]]},
+ {v:'Education',t:'University: unpatchable Windows Server 2012 R2',s:'A legacy student-records site on an out-of-support server with no listed update.',b:'Temporary controls case',
+  f:[['Entry','Opportunistic scanning finds the site; the same single request gets code execution'],['Foothold','Discovery commands: whoami, ipconfig, net user, netstat -ano'],['Agent intents','Searches config for machineKey and connection strings to the records database'],['Impact','No patch exists, so exposure lasts until the site is upgraded or isolated'],['Defender move','Restrict access, apply WAF rules, turn off legacy path handling and URL line pragmas, plan the upgrade']],
+  g:[['Hunt for',['Discovery commands launched by w3wp.exe','IIS log requests with traversal or (X( markers','Antivirus hits in the IISNemes family']],['Crown jewels',['Student records and grades','Identity data for staff and students','Database credentials']],['Business risk',['Privacy breach','Grade or record tampering','A long tail of exposure with no fix']]]}
+];
+$('#vtabs').innerHTML=SC.map((x,i)=>`<button data-i="${i}">${x.v}</button>`).join('');
+let sT=[];
+function showSc(i){sT.forEach(clearTimeout);sT=[];const x=SC[i];
+ document.querySelectorAll('#vtabs button').forEach((b,j)=>b.classList.toggle('on',j===i));
+ $('#scT').textContent=x.t;$('#scS').textContent=x.s;$('#scB').textContent=x.b;
+ $('#scF').innerHTML=x.f.map((f,j)=>`<div class="fs ${j===4?'def':''}"><span class="k">${j+1} · ${j===4?'respond':'attack'}</span><h4>${f[0]}</h4><p>${f[1]}</p></div>`).join('');
+ $('#scG').innerHTML=x.g.map(([h,l])=>`<div><h4>${h}</h4><ul>${l.map(y=>`<li>${y}</li>`).join('')}</ul></div>`).join('');
+ const fs=[...document.querySelectorAll('#scF .fs')],L=$('#scL');L.style.width='0';
+ fs.forEach((e,j)=>{const go=()=>{fs.forEach(z=>z.classList.remove('cur'));e.classList.add('in','cur');L.style.width=(j+1)*20+'%'};RM?e.classList.add('in'):sT.push(setTimeout(go,300+j*1500))});
+ if(RM)L.style.width='100%';
+}
+let scI=0;
+$('#vtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){scI=+b.dataset.i;showSc(scI)}});
+$('#scR').onclick=()=>showSc(scI);showSc(0);
+
+/* exposure */
+const CH=['ASP.NET on .NET Framework 3.5','ASP.NET on .NET Framework 4.x','Exchange Server','SharePoint Server','Third-party ASP.NET apps and frameworks','Out-of-support Windows and .NET: no standard servicing'];
+$('#chips').innerHTML=CH.map(c=>`<span class="chip">${c}</span>`).join('');
+const CV=[{c:'',n:'CVE-2026-142748',s:'NemesIIS · ASP.NET runtime compilation',r:[['Affected','ASP.NET runtime compilation pipeline in .NET Framework 3.5 and 4.x'],['Fix','Dec 8, 2026 .NET Framework security update'],['Impact',"Unauthenticated remote code execution with the app's permissions; no user interaction"],['Evidence','w3wp.exe spawning vbc.exe, App_Web_*.dll loads, suspicious child processes'],['First move','Hunt compile and child-process chains; check for web shells']]},
+ {c:'b',n:'CVE-2026-105519',s:'IIS path and query desynchronization',r:[['Affected','IIS on supported Windows and Windows Server'],['Fix','Dec 10, 2026 out-of-band IIS update'],['Impact','Access-restriction bypass, information or source exposure, denial of service or RCE; machine-key extraction on classic ASP.NET'],['Evidence','Cookieless (X( markers, traversal sequences, WebResource.axd, IIS errors and crashes'],['First move','Review IIS logs for those request shapes; check machine-key exposure']]}];
+$('#cmp').innerHTML=CV.map(v=>`<div class="cv ${v.c}"><h3>${v.n}</h3><div class="sub">${v.s}</div><dl>${v.r.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><div class="note">Server reboot required</div></div>`).join('');
+[...document.querySelectorAll('.cv dt,.cv dd')].forEach((e,i)=>e.style.transitionDelay=(RM?0:(i%10)*90)+'ms');
+
+/* desync */
+let dT=[];
+function desync(){dT.forEach(clearTimeout);dT=[];const u=$('#url');['#la','#lb','#verdict'].forEach(s=>$(s).classList.remove('lit'));u.querySelectorAll('span').forEach(s=>s.classList.remove('lit'));
+ const steps=[()=>{u.querySelector('.a').classList.add('lit');$('#la').classList.add('lit')},()=>{u.querySelector('.b').classList.add('lit');$('#lb').classList.add('lit')},()=>$('#verdict').classList.add('lit')];
+ steps.forEach((f,i)=>RM?f():dT.push(setTimeout(f,500+i*1300)));}
+$('#desyncbtn').onclick=desync;
+
+/* keys */
+const KM=[
+ {k:'none',l:'No protection',vp:0,p:0,r:0,m:'<b class="red">No protection:</b> the exploit runs code and can steal the machine keys. Anything signed with those keys is trusted from then on.'},
+ {k:'vp',l:'Virtual patch',vp:1,p:0,r:0,m:'<b class="ok">Virtual patch:</b> an edge rule blocks the NemesIIS request shape before it reaches IIS, buying time until a patch and reboot. <b class="red">But</b> a ViewState signed with keys stolen earlier can look like normal traffic and pass straight through.'},
+ {k:'patch',l:'Patch only',vp:0,p:1,r:0,m:'<b class="red">Patch only:</b> the fixed server rejects the exploit, yet keys stolen before the patch still sign payloads the server accepts.'},
+ {k:'rot',l:'Patch + rotate keys',vp:0,p:1,r:1,m:'<b class="ok">Patch and rotate:</b> the exploit fails and the stolen key is now worthless. Rotate the other exposed secrets too.'},
+ {k:'vprot',l:'Virtual patch + rotate keys',vp:1,p:0,r:1,m:'<b class="ok">Virtual patch and rotate, for legacy servers:</b> where the update cannot be installed, such as out-of-support Windows Server 2012 or 2012 R2, the edge rule blocks exploit traffic and new keys void anything already stolen. <b class="red">The code is still vulnerable</b>, so keep this as a compensating control while you plan the upgrade.'}
+];
+const LY=[['vp','Edge layer: virtual patch','Blocks known exploit requests in transit'],['p','Code layer: .NET update + reboot','Removes the vulnerability itself'],['r','Secret layer: new machine keys','Voids anything signed with stolen keys']];
+$('#kmodes').innerHTML=KM.map((m,i)=>`<button data-i="${i}">${m.l}</button>`).join('');
+$('#layers').innerHTML=LY.map(([k,a,b])=>`<div class="layer" data-k="${k}"><i>✓</i><div><b>${a}</b><span>${b}</span></div></div>`).join('');
+const NS='http://www.w3.org/2000/svg',fx=$('#fx');
+let km=0,tour=!RM,raf=0,kto=0,lastR=null;
+function burst(x,y,col){if(RM)return;const ps=[];for(let i=0;i<14;i++){const c=document.createElementNS(NS,'circle');c.setAttribute('r',3);c.setAttribute('fill',col);fx.appendChild(c);ps.push([c,Math.random()*Math.PI*2,40+Math.random()*50])}
+ const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/650);ps.forEach(([c,a,d])=>{c.setAttribute('cx',x+Math.cos(a)*d*k);c.setAttribute('cy',y+Math.sin(a)*d*k);c.setAttribute('opacity',1-k)});k<1?requestAnimationFrame(f):ps.forEach(([c])=>c.remove())};requestAnimationFrame(f)}
+function ring(x,y,col){if(RM)return;const c=document.createElementNS(NS,'circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('fill','none');c.setAttribute('stroke',col);c.setAttribute('stroke-width',3);fx.appendChild(c);const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/700);c.setAttribute('r',8+k*46);c.setAttribute('opacity',1-k);k<1?requestAnimationFrame(f):c.remove()};requestAnimationFrame(f)}
+function shake(el){if(RM)return;const t0=performance.now();const f=t=>{const k=(t-t0)/400;el.setAttribute('transform',k<1?`translate(${Math.sin(k*30)*4*(1-k)},0)`:'');if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+function flip(id){const e=$('#'+id);e.classList.remove('flip');e.getBBox&&e.getBBox();void e.offsetWidth;e.classList.add('flip')}
+function outc(m,lane){return lane===1?(m.vp?'edge':m.p?'reject':'run'):(m.r?'reject':'run')}
+const TXT={1:{run:['bad','Code runs; machine keys can be stolen'],edge:['good','Blocked at the edge by the virtual patch'],reject:['good','Fails: the server is patched']},2:{run:['bad','Accepted: valid signature, code runs'],reject:['good','Rejected: signature no longer valid']}};
+function setMode(i,user){km=i;const m=KM[i];if(user){tour=false;$('#ktour').classList.remove('on');$('#ktour').textContent='Tour all postures'}
+ document.querySelectorAll('#kmodes button').forEach((b,j)=>b.classList.toggle('on',j===i));$('#kmsg').innerHTML=m.m;
+ document.querySelectorAll('.layer').forEach(l=>l.classList.toggle('on',!!m[l.dataset.k]));
+ const ed=$('#edge');ed.classList.toggle('on',!!m.vp);const er=ed.querySelector('rect');er.setAttribute('opacity',m.vp?1:.25);er.setAttribute('stroke-dasharray',m.vp?'':'6 6');er.setAttribute('fill',m.vp?'rgba(47,191,155,.18)':'transparent');er.setAttribute('stroke',m.vp?'#2fbf9b':'#4a4a55');$('#edgeL').textContent=m.vp?'Virtual patch':'No edge rule';$('#edgeL').setAttribute('fill',m.vp?'#2fbf9b':'#7d7d88');
+ const pt=m.p?'NemesIIS: patched':'NemesIIS: vulnerable',kt=m.r?'machineKey: NEW':'machineKey: OLD';
+ if($('#cpt').textContent!==pt)flip('cp');if($('#ckt').textContent!==kt)flip('ck');
+ $('#cpt').textContent=pt;$('#ckt').textContent=kt;
+ $('#cp').setAttribute('stroke',m.p?'#2fbf9b':'#ff4650');$('#cp').setAttribute('fill',m.p?'rgba(47,191,155,.18)':'rgba(215,25,32,.18)');
+ $('#ck').setAttribute('stroke',m.r?'#2fbf9b':'#ff4650');$('#ck').setAttribute('fill',m.r?'rgba(47,191,155,.18)':'rgba(215,25,32,.18)');
+ runK();}
+function res(n,o){const [c,t]=TXT[n][o],e=$('#r'+n);e.className='res '+c;e.textContent=t;void e.offsetWidth;e.classList.add('pop')}
+function sv(n,ok){const e=$('#sv'+n);e.textContent=ok?'✗ rejected':'⚠ code runs';e.setAttribute('fill',ok?'#2fbf9b':'#ff4650');e.style.opacity=1}
+function runK(){cancelAnimationFrame(raf);clearTimeout(kto);const m=KM[km],srv=$('#srv');srv.classList.remove('hit','safe');['sv1','sv2'].forEach(i=>$('#'+i).style.opacity=0);
+ ['r1','r2'].forEach(i=>{$('#'+i).className='res';$('#'+i).textContent='in flight…'});
+ const P=[{el:$('#pk1'),y:125,d:0,o:outc(m,1),n:1},{el:$('#pk2'),y:215,d:1100,o:outc(m,2),n:2}];
+ P.forEach(p=>{p.stop=p.o==='edge'?272:p.o==='reject'?424:540;p.done=0;p.el.setAttribute('opacity',1);p.el.setAttribute('transform',`translate(170,${p.y})`)});
+ if(RM){P.forEach(p=>{p.el.setAttribute('transform',`translate(${p.stop===540?424:p.stop},${p.y})`);res(p.n,p.o);if(p.o!=='edge')sv(p.n,p.o==='reject')});return}
+ const t0=performance.now();
+ const f=t=>{let all=1;P.forEach(p=>{const e=t-t0-p.d;if(e<0){all=0;return}
+  const x=Math.min(p.stop,170+e*0.2);const bob=Math.sin(e/120)*2;
+  if(!p.done){all=0;p.el.setAttribute('transform',`translate(${x},${p.y+bob})`);
+   if(p.o==='run'&&x>460)p.el.setAttribute('opacity',Math.max(0,1-(x-460)/80));
+   if(x>=p.stop){p.done=t;
+    if(p.o==='edge'){burst(330,p.y,'#2fbf9b');ring(330,p.y,'#2fbf9b');shake($('#edge'));p.el.setAttribute('opacity',0)}
+    else if(p.o==='reject'){burst(482,p.y,'#2fbf9b');ring(482,p.y,'#2fbf9b');srv.classList.add('safe');sv(p.n,1);p.el.setAttribute('opacity',0)}
+    else{burst(554,p.y,'#ff4650');ring(554,p.y,'#ff4650');srv.classList.add('hit');shake(srv);sv(p.n,0)}
+    res(p.n,p.o)}}
+ });
+ if(!all)raf=requestAnimationFrame(f);else kto=setTimeout(()=>{if(tour)setMode((km+1)%KM.length);else runK()},tour?2600:2200)};
+ raf=requestAnimationFrame(f)}
+$('#kmodes').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(+b.dataset.i,true)});
+$('#ktour').onclick=()=>{tour=!tour;const b=$('#ktour');b.classList.toggle('on',tour);b.textContent=tour?'Touring all postures · Stop':'Tour all postures';if(tour)runK()};
+if(!tour){$('#ktour').classList.remove('on');$('#ktour').textContent='Tour all postures'}
+setMode(0);
+
+/* playbook */
+const PB=[['Install both updates','Dec 8 .NET Framework update for CVE-2026-142748 and the Dec 10 out-of-band Windows update for CVE-2026-105519. The OOB update supersedes the Dec 8 Windows update, not the .NET one.'],['Reboot the server','Restarting IIS or recycling app pools does not complete either update. Both can go in before a single reboot.'],['Verify deployment','Confirm with Defender Vulnerability Management or your update tooling.'],['Investigate exposed servers','Any internet-facing server that was unpatched: look for web shells, odd w3wp.exe children and signs the machine keys were exposed. Servers with strong evidence of exploitation need a full compromise assessment.'],['Rotate machine keys','Where compromise is suspected. Same new pair on every farm node; test sign-in and postbacks across nodes.'],['Rotate other secrets','Database credentials, Vault tokens, connection strings and anything stored in IIS or deployment config.'],['If you cannot patch yet','Restrict access, apply the Azure WAF rules for each CVE, turn off legacy path handling and URL line pragmas. These reduce exposure but do not replace the updates.'],['Out-of-support systems','Out-of-support .NET Framework and Windows configurations get no standard servicing. Check lifecycle and ESU options, apply the temporary controls and move to a supported configuration.']];
+let done=new Set();try{done=new Set(JSON.parse(localStorage.getItem('nem-pb')||'[]'))}catch(e){}
+$('#pb').innerHTML=PB.map((p,i)=>`<label class="pbi" data-i="${i}"><input type="checkbox"><h3>${p[0]}</h3><p>${p[1]}</p></label>`).join('');
+function pbRender(){document.querySelectorAll('.pbi').forEach(l=>{const on=done.has(+l.dataset.i);l.classList.toggle('done',on);l.querySelector('input').checked=on});$('#prog').textContent=`${done.size} of ${PB.length} steps marked done (saved in this browser only)`}
+document.querySelectorAll('.pbi input').forEach(inp=>inp.addEventListener('change',()=>{const i=+inp.closest('.pbi').dataset.i;inp.checked?done.add(i):done.delete(i);try{localStorage.setItem('nem-pb',JSON.stringify([...done]))}catch(e){}pbRender()}));
+pbRender();
+
+/* scroll triggers */
+const once=new WeakSet();
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const t=e.target;t.classList.add('in');if(once.has(t))return;once.add(t);
+ if(t.id==='replay')replay();
+ if(t.id==='week'){$('#rail').style.width='100%';document.querySelectorAll('.day').forEach((d,i)=>setTimeout(()=>d.classList.add('in'),RM?0:i*380))}
+ if(t.id==='scenarios')showSc(0);
+ if(t.id==='exposure'){document.querySelectorAll('.chip').forEach((c,i)=>setTimeout(()=>c.classList.add('in'),RM?0:i*220))}
+ if(t.id==='iis')desync();
+}),{threshold:.25});
+document.querySelectorAll('.reveal,#replay,#week,#scenarios,#exposure,#iis').forEach(el=>io.observe(el));
+/* lock changing boxes to their tallest content */
+function fitMax(el,list){if(!el)return;el.style.height='auto';const keep=el.innerHTML;let m=0;for(const h of list){el.innerHTML=h;m=Math.max(m,el.offsetHeight)}el.innerHTML=keep;el.style.height=m+'px'}
+function fitAll(){
+ fitMax($('#preq'),P.map(p=>p.req));
+ fitMax($('#pinfo'),P.map(p=>`<h3>${p.h}</h3><ul>${p.b.map(x=>`<li>${x}</li>`).join('')}</ul>`));
+ const st=seq.filter(x=>x[2]);fitMax($('#ado'),st.map(x=>x[3]));fitMax($('#awhy'),st.map(x=>x[4]));
+ fitMax($('#kmsg'),KM.map(m=>m.m));
+ fitMax($('#intents'),Object.values(A).map(a=>a.i.map(([t,x])=>`<li class="in"><b>intent·${t}</b>${x}</li>`).join('')));
+ fitMax($('#goal'),Object.values(A).map(a=>a.g));
+ fitMax($('#scT'),SC.map(x=>x.t));fitMax($('#scS'),SC.map(x=>x.s));
+ fitMax($('#scF'),SC.map(x=>x.f.map((f,j)=>`<div class="fs in"><span class="k">${j+1} · attack</span><h4>${f[0]}</h4><p>${f[1]}</p></div>`).join('')));
+ fitMax($('#scG'),SC.map(x=>x.g.map(([h,l])=>`<div><h4>${h}</h4><ul>${l.map(y=>`<li>${y}</li>`).join('')}</ul></div>`).join('')));
+}
+function refit(){fitAll();showA(curA);showSc(scI)}
+refit();
+let lastW=innerWidth,rz=0;
+addEventListener('resize',()=>{if(innerWidth===lastW)return;lastW=innerWidth;clearTimeout(rz);rz=setTimeout(refit,200)});
+if(document.fonts)document.fonts.ready.then(refit);
+}
+</script>
+</body>
+</html>
