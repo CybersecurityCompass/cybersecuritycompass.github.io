@@ -1,1 +1,1519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anatomy of a CyberStrikeAI attack on a financial institution</title>
+<meta name="claude:search" content="An animated threat explainer on an AI agent intrusion into a South American lender, run with the open source CyberStrikeAI framework. Watch the attack chain play on a network diagram, replay the timeline as a MITRE ATT&amp;CK map lights up, see the session from inside the agent, run a CyberStrikeAI network simulation, and explore business exposure as a Sankey, a BIAN domain map and a payout swimlane, then the fixes and indicators. Dark theme with red accents, like a threat intelligence briefing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0c;--ink:#f4f4f6;--soft:#a4a4b0;--plane:#2b2b33;--plane2:#121216;--line:#2b2b33;--hi:#d71920;--hiInk:#fff;--panel:#18181d;--red:#d71920;--red2:#ff4650;--ok:#2fbf9b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0 0 .4em}h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:19px;line-height:1.2}
+p{margin:0 0 .8em;max-width:68ch}a{color:inherit}.note{font-size:13px;color:var(--soft)}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}.alt{background:var(--plane2)}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere;font-size:14px}html{scroll-padding-top:72px}
+button,input{font:inherit}button{min-height:44px;padding:0 16px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-weight:700}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--plane);vertical-align:top}th{font-size:14px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,48px)}@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.hunt{background:var(--hi);color:var(--hiInk);padding:16px;margin-top:18px}.fig{font-size:13px;color:var(--soft);font-weight:700}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
 
+<style>
+nav.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--line)}
+nav.top .scroll{display:flex;gap:18px;padding:12px max(5vw,16px);white-space:nowrap;font-weight:700;font-size:15px}
+nav.top a{text-decoration:none}nav.top a:hover{text-decoration:underline}
+@media(max-width:900px){nav.top{position:static}}
+</style>
+<nav class="top"><div class="scroll"><span class="brand">Threat<b>Explainer</b></span><a href="#chain">Attack chain</a><a href="#replay">Replay + ATT&amp;CK</a><a href="#money">Money flows</a><a href="#aof">Inside CyberStrikeAI</a><a href="#aofs">AOF comparison</a><a href="#sim">Network sim</a><a href="#pdf">PDF exfil</a><a href="#data">Data</a><a href="#ad">AD CS</a><a href="#cloud">Cloud and DataPower</a><a href="#defend">Defend</a></div></nav>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,3vw,48px);align-items:start}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.lede{font-size:18px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin:20px 0}
+.kpis div{background:var(--bg);padding:12px}.kpis b{display:block;font-size:clamp(24px,3vw,34px);line-height:1.05;font-weight:800}.kpis span{font-size:13px;color:var(--soft);display:block;line-height:1.3;margin-top:4px}
+.kpis div.hi{background:var(--hi);color:var(--hiInk)}.kpis div.hi span{color:#333}
+svg#map{width:100%;height:auto;display:block;background:var(--bg);border:2px solid var(--line)}
+#map .zone{fill:var(--plane2)}#map .zl{font-size:13px;fill:var(--soft);font-weight:700}
+#map .n rect{fill:var(--bg);stroke:var(--line);stroke-width:2;transition:fill .25s}
+#map .n text{fill:var(--ink);font-size:15px;font-weight:700}#map .n text.s{font-weight:400;font-size:13px;fill:var(--soft)}
+#map .n.on rect{fill:var(--hi)}#map .n.on text{fill:var(--hiInk)}#map .n.on text.s{fill:#333}
+#map .n.dim{opacity:.35}
+#map path.e{fill:none;stroke:var(--line);stroke-width:2;opacity:.22;transition:opacity .25s}
+#map path.e.on{opacity:1;stroke-width:3.5;stroke-dasharray:8 6;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-14}}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 10px}
+.steps{display:flex;flex-wrap:wrap;gap:6px}.steps button{min-width:44px;padding:0 10px}
+.steps button[aria-pressed=true]{background:var(--hi);color:var(--hiInk);border-color:var(--hiInk)}
+.panel{border-top:2px solid var(--line);padding-top:14px}
+.panel .when{font-size:14px;font-weight:700;color:var(--soft)}
+.panel ul{margin:.4em 0 0;padding-left:1.1em}.panel li{margin:.25em 0}
+</style>
+<header class="band hero-band" id="chain"><div class="wrap hero">
+<div>
+<span class="tag">Active campaign · AI‑driven · December 2026</span>
+<h1>Anatomy of a CyberStrikeAI attack on a financial institution</h1>
+<p class="lede">An operator tracked as <b>CyberSuperMan</b> used the open source CyberStrikeAI framework against a South American non‑bank lender. From one unauthenticated template injection in a PDF microservice, the agent reached the domain controllers, the CA, the SQL estate and the Azure tenant in about two and a half days. Newer infrastructure is built to move money. The data comes from <a href="https://www.group-ib.com/blog/cybersuperman-ai-agent/">Group‑IB's investigation</a>, which recovered the agent's own notes from the operator's exposed server.</p>
+<p class="lede"><b style="color:var(--ink)">The bigger picture.</b> TrendAI Research's <a href="https://cdn.sanity.io/files/ch6z6vqj/production/7182ebc95584bf3893801d20bc7268eb506e415b.pdf">Mapping the Dark Forest</a> maps nine active agentic offensive frameworks, CyberStrikeAI among them. Their power is capability at machine speed: a planner splits a goal into tasks, specialised agents run them in parallel and feed results into the next step, so a single operator gets the reach of a full intrusion team. This case shows exactly that.</p>
+<div class="kpis">
+<div><b>~54 h</b><span>workspace open to victim service offline</span></div>
+<div><b>2,192</b><span>Razor webshell templates generated</span></div>
+<div><b>~400</b><span>scripts written by one agent session</span></div>
+<div><b>16 / 23</b><span>linked SQL instances reached from one db_owner login</span></div>
+<div class="hi"><b>15.6M</b><span>financial records tallied by the agent</span></div>
+<div><b>0</b><span>payments evidenced; payout console lacked gateway credentials</span></div>
+</div>
+<p class="note">Row counts are the agent's own tallies, as recovered by Group‑IB.</p>
+</div>
+<div>
+<div class="heroart"><svg id="map" viewBox="0 0 640 666" role="img" aria-label="Attack chain diagram from operator infrastructure through the victim's Kubernetes cluster and Azure tenant into the on‑premises Active Directory, SQL and DataPower estate">
+<rect class="zone" x="0" y="0" width="640" height="108"/><text class="zl" x="12" y="18">Operator infrastructure</text>
+<rect class="zone" x="0" y="124" width="640" height="216"/><text class="zl" x="12" y="142">Victim AKS cluster and Azure tenant</text>
+<rect class="zone" x="0" y="356" width="640" height="308"/><text class="zl" x="12" y="374">On‑premises network and Active Directory</text>
+<g id="edges"></g><g id="dots"></g><g id="nodes"></g>
+</svg>
+<div class="ctl">
+<button id="prev" aria-label="Previous phase">‹ Prev</button>
+<button id="play">Play</button>
+<button id="next" aria-label="Next phase">Next ›</button>
+<div class="steps" id="steps" role="group" aria-label="Jump to phase"></div>
+</div>
+<style>
+.panel.hp{border-top:1px solid var(--line);padding:16px 8px 8px}
+.hp-head{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.hp-ph{font:700 15px Inter,sans-serif;color:#0a0a0c;background:var(--c,#ff4650);border-radius:999px;padding:6px 16px;transition:background .4s}
+.hp-role{font:600 15px Inter,sans-serif;color:var(--c,#ff4650);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.hp-step{margin-left:auto;font:600 13px "JetBrains Mono",monospace;color:var(--soft)}
+.hp-do{font:800 clamp(19px,2.3vw,24px)/1.25 "Inter Tight",sans-serif;margin:16px 0 10px;padding-left:14px;border-left:4px solid var(--c,#ff4650);animation:hpIn .45s ease}
+.hp-why{color:var(--soft);font-size:16px;padding-left:18px;margin:0 0 6px;animation:hpIn .45s ease}
+.hp-facts{margin:6px 0 0;padding-left:36px;font-size:14px;color:var(--soft)}.hp-facts li{margin:.2em 0}
+.hp-seg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:16px}
+.hp-seg div{font-size:12.5px;color:var(--soft);text-align:center;line-height:1.3}
+.hp-seg i{display:block;height:7px;border-radius:7px;background:#26262d;margin-bottom:7px;transition:background .5s}
+.hp-seg div.done i,.hp-seg div.on i{background:var(--sc)}.hp-seg div.on{color:var(--sc);font-weight:700}
+.hp-log{margin-top:14px;background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:13px/1.75 "JetBrains Mono",monospace;min-height:110px}
+.hp-log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#8a8a96;animation:hpIn .35s ease}.hp-log div:last-child{color:var(--ink)}
+.hero-band .lede{font-size:15px;line-height:1.55}.hp-why{font-size:14px}.hp-facts{font-size:13px}.hp-do{font-size:clamp(17px,2vw,20px)}
+.hp-log{min-height:calc(4 * 1.75em + 26px)}
+@media(max-width:600px){#map .n text{font-size:21px}#map .n text.s{display:none}#map .zl{font-size:19px}}
+.lang div{font-size:12px;overflow-wrap:anywhere;padding:8px 6px}
+@keyframes hpIn{from{opacity:0;transform:translateY(6px)}}
+</style>
+<div class="panel hp" aria-live="polite">
+<div class="hp-head"><span class="hp-ph" id="pPh"></span><span class="hp-role" id="pRole"></span><span class="hp-step" id="pStep"></span></div>
+<div class="hp-do" id="pTitle"></div>
+<p class="hp-why" id="pBody"></p>
+<ul class="hp-facts" id="pFacts"></ul>
+<div class="hp-seg" id="pSeg"></div>
+<div class="hp-log" id="pLog"></div>
+<span id="pWhen" hidden></span>
+</div>
+</div>
+</div>
+</div></header>
+
+<style>
+.vic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin-top:16px}
+.vic div{background:var(--bg);padding:18px}.vic div.hi{background:var(--hi);color:var(--hiInk)}
+.vic b{display:block;font-size:13px;margin-bottom:6px}.vic ul{margin:0;padding-left:1.1em}
+@media(max-width:860px){.vic{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+
+<style>
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin-top:18px}
+.flow div{background:var(--bg);padding:14px}.flow b{display:block;font-size:28px;line-height:1}.flow h3{margin:8px 0 6px;font-size:16px}.flow p{font-size:14px;margin:0}
+@media(max-width:900px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<style>
+.rp-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:22px 0 14px}
+.rp-ctl input[type=range]{flex:1 1 200px;accent-color:var(--red2);min-height:44px}
+.rp-clock{font:600 14px "JetBrains Mono",monospace;color:var(--red2);white-space:nowrap}
+.rp-track{position:relative;height:96px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;overflow:hidden}
+.rp-axis{position:absolute;left:16px;right:16px;top:50px;height:2px;background:#3a3a44}
+.rp-fill{position:absolute;left:16px;top:50px;height:2px;background:var(--red2);width:0}
+.rp-day{position:absolute;top:62px;font:600 11px "JetBrains Mono",monospace;color:var(--soft);transform:translateX(-50%);white-space:nowrap}
+.rp-tick{position:absolute;top:44px;width:1px;height:14px;background:#3a3a44}
+.rp-dot{position:absolute;top:41px;width:20px;height:20px;margin-left:-10px;border-radius:50%;border:2px solid #3a3a44;background:var(--bg);padding:0;min-height:0;cursor:pointer}
+.rp-dot.past{background:var(--red);border-color:var(--red2)}.rp-dot.cur{box-shadow:0 0 0 4px rgba(255,70,80,.35);background:var(--red2)}
+.rp-dot.def{border-color:var(--ok)}.rp-dot.def.past{background:var(--ok);border-color:var(--ok)}
+.rp-dot.ap{border-style:dashed}
+.rp-head{position:absolute;top:10px;bottom:10px;width:2px;background:var(--red2);margin-left:-1px;left:16px}
+.rp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px;margin-top:16px;align-items:start}
+@media(max-width:900px){.rp-grid{grid-template-columns:minmax(0,1fr)}}
+.rp-ev{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--red2);border-radius:14px;padding:16px 18px;min-height:220px}
+.rp-ev.def{border-left-color:var(--ok)}
+.rp-ev .m{font:600 12px "JetBrains Mono",monospace;color:var(--soft)}.rp-ev h3{margin:6px 0 8px}.rp-ev p{color:var(--soft);font-size:15px;margin:0 0 10px}
+.rp-ev .ids{display:flex;flex-wrap:wrap;gap:6px}.rp-ev .ids span{font:600 12px "JetBrains Mono",monospace;border:1px solid var(--red2);border-radius:999px;padding:3px 10px}
+.rp-ev .evd{display:grid;gap:6px;margin-top:4px}.rp-ev .evd div{font-size:14px;color:var(--ink);background:#121216;border:1px solid var(--line);border-radius:10px;padding:7px 10px}.rp-ev .evd span{display:inline-block;font:600 12px "JetBrains Mono",monospace;color:var(--red2);margin-right:8px}
+.rp-cnt{display:flex;gap:10px;align-items:baseline;margin-bottom:10px}.rp-cnt b{font:800 34px "Inter Tight",sans-serif;color:var(--red2)}.rp-cnt span{color:var(--soft);font-size:14px}
+.rp-mx{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.rp-col h4{margin:0 0 6px;font:600 12px Inter,sans-serif;color:var(--soft)}
+.rp-col button{display:block;width:100%;text-align:left;min-height:0;border-radius:8px;padding:6px 8px;margin-bottom:5px;font:500 12px/1.3 Inter,sans-serif;color:#6e6e7a;background:#121216;border:1px solid var(--line)}
+.rp-col button b{display:block;font:600 11px "JetBrains Mono",monospace}
+.rp-col button.lit{color:var(--ink);background:#2a1418;border-color:rgba(255,70,80,.55)}
+.rp-col button.cur{outline:2px solid var(--red2);outline-offset:1px;background:#3a161b}
+</style>
+<section class="band" id="replay"><div class="wrap">
+<h2>Watch the intrusion and its ATT&amp;CK footprint grow</h2>
+<p class="lede">The playhead runs from the agent's first exploit to the last keepalive check. Each event lights the techniques it used and lists the evidence for each; a technique stays lit once seen. Click any dot or technique to jump to it.</p>
+<div class="rp-ctl">
+<button id="rpPlay" class="on">Play</button><button id="rpReset">Reset</button>
+<input id="rpScrub" type="range" min="0" max="1000" value="0" aria-label="Scrub through the intrusion timeline">
+<span class="rp-clock" id="rpClock"></span>
+</div>
+<div class="rp-track" id="rpTrack"><div class="rp-axis"></div><div class="rp-fill" id="rpFill"></div><div class="rp-head" id="rpHead"></div></div>
+<p class="note">UTC. Solid dots carry an exact time in the report; dashed dots are placed within the day the report gives. Green dots are the defenders' side.</p>
+<div class="rp-grid">
+<div class="rp-ev" id="rpEv" aria-live="polite"></div>
+<div><div class="rp-cnt"><b id="rpN">0</b><span id="rpOf">of 34 ATT&amp;CK techniques seen</span></div><div class="rp-mx" id="rpMx"></div></div>
+</div>
+</div></section>
+
+<style>
+.mn-ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.mn-track{position:relative;height:18px;margin-top:22px}.mn-track::before{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:#26262d}
+.mn-coin{position:absolute;top:3px;width:12px;height:12px;border-radius:50%;background:var(--red2);box-shadow:0 0 10px var(--red2);left:0;transition:left .9s ease}
+@media(max-width:1000px){.mn-track{display:none}}
+.mn-pay div{transition:all .4s}.mn-pay div.on{border-color:var(--red2);background:#2a1418;color:var(--ink)}
+.mn-gates span{transition:all .4s;opacity:.35}.mn-gates span.on{opacity:1}
+.mn-flow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:22px;position:relative}
+@media(max-width:1000px){.mn-flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mn-s{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;position:relative;transition:border-color .4s,box-shadow .4s}
+.mn-s .k{font:600 11px "JetBrains Mono",monospace;color:var(--soft)}
+.mn-s h3{font-size:16px;margin:4px 0 6px}
+.mn-s b{display:block;font:800 22px "Inter Tight",sans-serif;color:var(--red2);font-variant-numeric:tabular-nums}
+.mn-s p{font-size:13px;color:var(--soft);margin:4px 0 0}
+.mn-s i{display:block;height:6px;border-radius:6px;background:#26262d;margin-top:8px;overflow:hidden}.mn-s i u{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--red2));text-decoration:none}
+.mn-s.on{border-color:var(--red2);box-shadow:0 0 0 1px var(--red2),0 10px 30px rgba(215,25,32,.25)}
+.mn-cap{margin-top:14px;background:#0d0d10;border:1px solid var(--line);border-left:4px solid var(--red2);border-radius:12px;padding:12px 14px;min-height:70px}
+.mn-cap b{display:block;font:700 16px "Inter Tight",sans-serif;margin-bottom:2px}.mn-cap span{color:var(--soft);font-size:15px}
+.mn-side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+@media(max-width:900px){.mn-side{grid-template-columns:minmax(0,1fr)}}
+.mn-side .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.mn-side h3{font-size:16px}.mn-side p,.mn-side li{color:var(--soft);font-size:14px}.mn-side ul{padding-left:18px;margin:0}.mn-side b{color:var(--ink)}
+.mn-pay{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:16px}
+@media(max-width:900px){.mn-pay{grid-template-columns:minmax(0,1fr)}}
+.mn-pay div{background:#121216;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;color:var(--soft)}
+.mn-pay div b{display:block;color:var(--ink);font:700 15px Inter,sans-serif;margin-bottom:4px}
+.mn-pay div.x{border-color:var(--red2)}.mn-pay div.x b{color:var(--red2)}
+.mn-gates{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.mn-gates span{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--soft)}.mn-gates span.ok{border-color:var(--ok);color:var(--ok)}.mn-gates span.no{border-color:var(--red2);color:var(--red2)}
+</style>
+<section class="band" id="money"><div class="wrap">
+<h2>Which parts of the lender's business were exposed, and how the payout was designed</h2>
+<p class="lede">The agent never needed to understand lending: table names, row counts and linked‑server names gave away the shape of the business. Below, everything the report shows it reaching is laid out as BIAN‑style business domains, lit by the route that exposed it.</p>
+<style>
+.bn-routes{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 12px}
+.bn-routes button{min-height:40px;font-size:13px;padding:0 14px}
+.bn-routes button.on{background:var(--red);border-color:var(--red);color:#fff}
+.bn-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+@media(max-width:1000px){.bn-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.bn-grid{grid-template-columns:minmax(0,1fr)}}
+.bn-area{background:#121216;border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.bn-area h3{font:600 12px Inter,sans-serif;color:var(--soft);margin:2px 4px 2px}
+.bn-t{border:1px solid var(--line);border-radius:12px;padding:10px;background:#18181d;transition:all .45s;opacity:.35}
+.bn-t .d{font:700 14px/1.25 Inter,sans-serif}
+.bn-t b{display:block;font:800 20px "Inter Tight",sans-serif;color:var(--red2);margin-top:4px;font-variant-numeric:tabular-nums}
+.bn-t p{margin:4px 0 0;font-size:12.5px;color:var(--soft);line-height:1.35}
+.bn-t .tg{display:inline-block;margin-top:6px;font:600 10.5px "JetBrains Mono",monospace;border-radius:999px;padding:2px 8px;border:1px solid var(--line);color:var(--soft)}
+.bn-t.lit{opacity:1}
+.bn-t.lit.cnt{border-color:var(--red2);box-shadow:0 0 0 1px rgba(255,70,80,.4)}
+.bn-t.lit.smp{border-color:var(--red2);background:#3a161b;box-shadow:0 0 16px rgba(255,70,80,.35)}
+.bn-t.lit.smp .tg{background:var(--red);border-color:var(--red);color:#fff}
+.bn-t.lit.rch{border:1px dashed var(--red2)}
+.bn-t.cur{animation:bnPulse 1.2s ease}
+@keyframes bnPulse{0%{transform:scale(.96)}60%{transform:scale(1.03)}100%{transform:none}}
+.bn-cap{margin-top:12px;background:#0d0d10;border:1px solid var(--line);border-left:4px solid var(--red2);border-radius:12px;padding:12px 14px;min-height:64px}
+.bn-cap b{display:block;font:700 16px "Inter Tight",sans-serif}.bn-cap span{color:var(--soft);font-size:15px}
+.bn-leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--soft);margin-top:10px}
+.bn-leg i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.sl-wrap{overflow-x:auto;margin-top:16px}
+.sl{display:grid;grid-template-columns:150px repeat(6,minmax(110px,1fr));gap:6px;min-width:860px}
+.sl .ln{font:600 13px Inter,sans-serif;color:var(--soft);display:flex;align-items:center;padding:6px 8px;background:#121216;border-radius:10px}
+.sl .c{min-height:74px;border-radius:10px;border:1px dashed #23232a;padding:8px;font-size:12.5px;line-height:1.35;color:#4c4c56;transition:all .4s}
+.sl .c.st{border:1px solid var(--line);background:#18181d}
+.sl .c.on{color:var(--ink);border:1px solid var(--red2);background:#2a1418;box-shadow:0 0 14px rgba(255,70,80,.3)}
+.sl .c.ok{color:#d6f5ec;border:1px solid var(--ok);background:rgba(47,191,155,.12)}
+.sl .c.x{color:#fff;border:1px solid var(--red2);background:#5a1a1f}
+.sl .c.dim{opacity:.35}
+.sl .c b{display:block;font:700 12px "JetBrains Mono",monospace;margin-bottom:3px}
+.sl-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.sl-acts button{min-height:40px;font-size:13px;padding:0 14px}.sl-acts button.on{background:var(--red);border-color:var(--red);color:#fff}
+</style>
+<style>
+.sk-wrap{background:#121216;border:1px solid var(--line);border-radius:18px;padding:12px;margin-top:20px;overflow-x:auto}
+.sk-wrap svg{display:block;width:100%;min-width:720px;height:auto}
+.sk-band{transition:opacity .3s;cursor:pointer}
+.sk-band.dim{opacity:.12}
+.sk-node{fill:#3a3a44}
+.sk-lab{font:600 13px Inter,sans-serif;fill:#e6e6ec}.sk-val{font:500 11.5px "JetBrains Mono",monospace;fill:#a4a4b0}
+.sk-list{display:none;gap:12px;margin-top:16px}
+.sk-r{background:#121216;border:1px solid var(--line);border-radius:14px;padding:12px}
+.sk-r h4{margin:0 0 8px;font:700 15px Inter,sans-serif;display:flex;justify-content:space-between;gap:8px}.sk-r h4 span{font:600 12px "JetBrains Mono",monospace;color:var(--red2)}
+.sk-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:13px;margin:6px 0}.sk-row em{font:500 12px "JetBrains Mono",monospace;font-style:normal;color:var(--soft)}
+.sk-row i{grid-column:1/-1;height:8px;border-radius:8px;background:#26262d;overflow:hidden}.sk-row i u{display:block;height:100%;background:linear-gradient(90deg,#d71920,#ff4650);text-decoration:none}.sk-row i u.z{background:#f2b33d;opacity:.7}
+@media(max-width:700px){.sk-wrap{display:none}.sk-list{display:grid}}
+.sk-cap{margin-top:12px;background:#0d0d10;border:1px solid var(--line);border-left:4px solid var(--red2);border-radius:12px;padding:12px 14px;min-height:62px}
+.sk-cap b{display:block;font:700 16px "Inter Tight",sans-serif}.sk-cap span{color:var(--soft);font-size:15px}
+.sk-ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.sk-ctl button{min-height:38px;font-size:13px;padding:0 14px}
+</style>
+<h3 style="margin-top:28px">How much of the business sat behind each weakness</h3>
+<p style="color:var(--soft)">An exposure Sankey: each band runs from the access route to the business domain it exposed, its width set by the records the agent counted there. Tap a route or a band to isolate it.</p>
+<div class="sk-wrap"><svg id="skSvg" viewBox="0 0 900 600" role="img" aria-label="Sankey diagram from five access routes to fifteen business domains, band width proportional to records counted"></svg></div>
+<div class="sk-list" id="skList"></div>
+<div class="sk-cap" id="skCap" aria-live="polite"></div>
+<div class="sk-ctl"><button id="skAll">Show all</button><button id="skPlay" class="on">Pause</button></div>
+<p class="note" style="margin-top:10px">Band width is records counted, not money. Domains with no published count, and very small tables, are drawn at a minimum width and labelled "reached". The eight core tables sum to the report's 15.6M; treasury adds 331,840 transfers and 1,083,076 disbursements from separate outputs. Route‑to‑domain mapping is our reading of the report.</p>
+
+<h3 style="margin-top:36px">Which business domains each route exposed</h3>
+<div class="bn-routes" id="bnRoutes"></div>
+<div class="bn-grid" id="bnGrid"></div>
+<div class="bn-cap" id="bnCap" aria-live="polite"></div>
+<div class="bn-leg"><span><i style="border:1px solid var(--red2)"></i>Counted by the agent</span><span><i style="background:var(--red)"></i>Rows pulled by the operator</span><span><i style="border:1px dashed var(--red2)"></i>Reached, no count published</span><span><i style="background:#18181d;opacity:.4"></i>Not on this route</span></div>
+<p class="note" style="margin-top:10px">Domains follow BIAN‑style business areas; assigning the report's tables to them is our mapping. Routes are access paths, not a timeline: the report dates most of this activity only to 2 November and does not say which table sat on which server. Counts are the agent's own tallies.</p>
+
+<h3 style="margin-top:40px">The payout console as a payment swimlane</h3>
+<p style="color:var(--soft)">A different, unnamed target in South Asia, recorded on 10 November; it is not the South American lender. The lanes are the parties the console's own page describes. Pick an action to watch where it travels and where it stops.</p>
+<div class="sl-acts" id="slActs"></div>
+<div class="sl-wrap"><div class="sl" id="sl"></div></div>
+<div class="bn-cap" id="slCap" aria-live="polite" style="border-left-color:#f2b33d"></div>
+<p class="note" style="margin-top:10px">Drawn from the console page as Group‑IB describes it. The report names no rails, message types or target; IFSC codes and rupees suggest Indian banking. How far status probes and order lookups reach is not stated. No payment is evidenced.</p>
+
+<div class="hunt" style="margin-top:16px"><h3>Watch the money logic, not just the hosts</h3><ul style="color:var(--ink);margin:0;padding-left:18px"><li>Aggregate queries (counts, sums) over payment, credit and client tables from an application login.</li><li>Application logins querying linked servers in other subsidiaries or countries.</li><li>Reads of treasury disbursement or factoring tables outside the systems that own them.</li><li>Low‑value test payouts to new beneficiaries; payout API calls from unexpected sources; gateway keys in web.config.</li></ul></div>
+</div></section>
+<style>
+.ao-top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:end}
+@media(max-width:900px){.ao-top{grid-template-columns:minmax(0,1fr)}}
+.ao-con{background:#0d0d10;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:22px}
+.ao-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);font:600 12px "JetBrains Mono",monospace;color:var(--soft)}
+.ao-bar i{width:10px;height:10px;border-radius:50%;background:#3a3a44}.ao-bar .nm{margin-left:8px;color:var(--ink)}.ao-bar .ck{margin-left:auto;color:var(--red2)}
+.ao-stats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.ao-stats div{background:#121216;padding:10px 12px}.ao-stats b{display:block;font:800 22px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}.ao-stats span{font-size:12px;color:var(--soft)}
+@media(max-width:900px){.ao-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ao-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:1px;background:var(--line)}
+.ao-body>div{background:#0d0d10;padding:14px 16px}
+.ao-body h3{font-size:15px;color:var(--soft);margin:0 0 10px}
+@media(max-width:1000px){.ao-body{grid-template-columns:minmax(0,1fr)}}
+.ao-todo{list-style:none;margin:0;padding:0;font-size:14px}
+.ao-todo li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);color:#6e6e7a}
+.ao-todo .st{font-weight:700;text-align:center}
+.ao-todo li.act{color:var(--ink)}.ao-todo li.act .st{color:var(--warn,#f2b33d)}
+.ao-todo li.done{color:var(--soft)}.ao-todo li.done .st{color:var(--ok)}
+.ao-todo li.fail{color:#6e6e7a;text-decoration:line-through}.ao-todo li.fail .st{color:var(--red2);text-decoration:none}
+.ao-fd{display:grid;gap:8px}
+.ao-fd div{background:#18181d;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;animation:aoIn .4s ease}
+.ao-fd em{font:600 11px "JetBrains Mono",monospace;font-style:normal;border-radius:999px;padding:2px 8px;margin-right:6px;background:#3a161b;color:var(--red2)}
+.ao-fd em.h{background:#3a2a12;color:#f2b33d}
+.ao-nt{font:13px/1.55 "JetBrains Mono",monospace;max-height:330px;overflow:auto}
+.ao-nt div{padding:5px 0;border-bottom:1px dashed var(--line);color:var(--soft);animation:aoIn .4s ease}
+.ao-nt div:first-child{color:var(--ink)}.ao-nt time{color:var(--red2);margin-right:6px}
+.ao-nt .op{color:#ff8a92}.ao-nt .op time{color:#ff8a92}
+@keyframes aoIn{from{opacity:0;transform:translateY(6px)}}
+.ao-ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.ao-ctl input{flex:1 1 200px;accent-color:var(--red2);min-height:44px}
+.ao-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+.ao-cards .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.ao-cards p,.ao-cards li{color:var(--soft);font-size:15px}.ao-cards ul{padding-left:18px;margin:0}
+@media(max-width:900px){.ao-cards{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="aof"><div class="wrap">
+<div class="ao-top">
+<div>
+<h2>The same 54 hours, seen from inside CyberStrikeAI</h2>
+<p class="lede">The agentic offensive framework (AOF) that ran this intrusion was <b style="color:var(--ink)">CyberStrikeAI</b>, renamed CyberSuperMan on the operator's consoles. ARTEX consoles (renamed airsuperMAN) ran on the same infrastructure, but the captured workspace, all 2,192 templates and about 400 scripts belong to a single CyberStrikeAI conversation. This view replays what its task list, findings and notes most likely looked like.</p>
+</div>
+<p class="note">Illustrative reconstruction. Times, counts, findings and the agent's restraint come from Group‑IB's report; the task list, severity labels marked * and the wording of notes are inferred, paraphrased in the agent's voice. The only documented grade is the high‑not‑critical finding.</p>
+</div>
+<div class="ao-con">
+<div class="ao-bar"><i></i><i></i><i></i><span class="nm">CyberStrikeAI · session 3d21d86d… · /root/CyberStrikeAI</span><span class="ck" id="aoClk"></span></div>
+<div class="ao-stats" id="aoStats"></div>
+<div class="ao-body">
+<div><h3>Task list</h3><ul class="ao-todo" id="aoTodo"></ul></div>
+<div><h3>Findings ledger</h3><div class="ao-fd" id="aoFd"></div></div>
+<div><h3>Agent notes</h3><div class="ao-nt" id="aoNt"></div></div>
+</div>
+<div class="ao-ctl"><button id="aoPlay" class="on">Play the agent</button><button id="aoBack">Back</button><button id="aoNext">Next</button><input id="aoScrub" type="range" min="0" max="13" value="0" aria-label="Step through the agent session"></div>
+</div>
+<style>
+.tp-wrap{margin-top:30px;background:#0d0d10;border:1px solid var(--line);border-radius:18px;padding:14px}
+.tp-sc{overflow-x:auto}
+.tp-sc svg{display:block;width:100%;min-width:760px;height:auto}
+.tp-lab{font:600 13px Inter,sans-serif;fill:#e6e6ec}.tp-sub{font:500 11px "JetBrains Mono",monospace;fill:#8a8a96}
+.tp-inf{font:700 10px "JetBrains Mono",monospace;fill:#f2b33d}
+.tp-day{font:600 11px "JetBrains Mono",monospace;fill:#8a8a96}
+.tp-it{transition:opacity .25s}
+.tp-ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.tp-ctl input{flex:1 1 220px;accent-color:var(--red2);min-height:44px}
+.tp-clk{font:600 14px "JetBrains Mono",monospace;color:var(--red2);white-space:nowrap}
+.tp-cap{margin-top:10px;border-left:4px solid var(--red2);background:#121216;border-radius:10px;padding:10px 12px;min-height:58px;font-size:14px;color:var(--soft)}
+.tp-cap b{display:block;color:var(--ink);font:700 15px "Inter Tight",sans-serif}
+.tp-cap em{font-style:normal;font:700 10.5px "JetBrains Mono",monospace;color:#f2b33d;margin-left:6px}
+.tp-leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--soft);margin-top:10px}
+.tp-leg i{display:inline-block;width:16px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+<div class="tp-wrap" id="tape">
+<h3 style="margin:0 0 4px">Worker tape: who was busy, and when</h3>
+<p style="color:var(--soft);font-size:15px;margin:0 0 10px">Group‑IB's report has no worker or job IDs, so the lanes are workstreams, not agents. Exact timestamps are solid marks; activity the report dates only to a day is a dashed band. Lanes tagged INFERRED are our reading of the evidence.</p>
+<div class="tp-sc"><svg id="tpSvg" role="img" aria-label="Timeline of eight workstream lanes from 31 October to 3 November 2026"></svg></div>
+<div class="tp-ctl"><button id="tpPlay" class="on">Play</button><input id="tpScrub" type="range" min="0" max="1000" value="0" aria-label="Scrub the tape"><span class="tp-clk" id="tpClk"></span></div>
+<div class="tp-cap" id="tpCap" aria-live="polite"></div>
+<div class="tp-leg"><span><i style="background:#ff4650"></i>CyberStrikeAI activity</span><span><i style="background:#a4a4b0"></i>Second target</span><span><i style="background:#ff8a92"></i>Human operator</span><span><i style="background:#2fbf9b"></i>Keepalive success</span><span><i style="background:#d71920"></i>Keepalive failure</span><span><i style="border:1px dashed #a4a4b0"></i>Dated to the day only</span></div>
+<p class="note" style="margin-top:8px">Inferences: the two markers share CyberStrikeAI's pentest_20261031_ naming but predate this session, so an earlier session or the operator placed them; 2,192 templates over the 54 hours average about 40 an hour; 85 checks over seven hours mean no one stopped the loop. None of these is stated by Group‑IB. Keepalive ticks are spaced evenly within the published windows.</p>
+</div>
+
+<div class="ao-cards">
+<div class="card"><h3>What CyberStrikeAI is</h3><p>An open source, Go‑based AI‑native security‑testing platform that drives more than 100 offensive tools, runs on Windows and Linux, and has shipped a built‑in C2 server since May 2026. Group‑IB first saw it in November 2025. TrendAI describes about 90 pen‑test tool definitions, a built‑in C&amp;C and WebShell manager, agents on the pi SDK and its own task board. Here it ran from one install, started in the background, with its own Python environment. It is one of the nine active AOFs TrendAI Research analyses. A CyberStrikeAI console TrendAI documented in October 2026 coordinated 44 agents spanning reconnaissance, exploitation, C2, persistence, exfiltration and reporting.</p></div>
+<div class="card"><h3>Fingerprints a defender can see</h3><ul><li>Markers named with a pentest_20261031_ prefix inside the victim's own systems.</li><li>A create, render, delete loop on the template API, with the count checked after each round.</li><li>Keepalive polling every two to eight minutes, then about every five after the outage.</li><li>Consoles on port 18080 with a self‑signed CyberSuperMan certificate.</li></ul></div>
+</div>
+
+<h3 style="margin-top:36px">Agent versus operator</h3>
+<p style="color:var(--soft)">Every artifact belongs to one CyberStrikeAI conversation, session 3d21d86d‑5d8d‑495c‑b1e8‑dcbf72d4ca15, first input at 19:03:23 UTC on 31 October, launched from <code>/root/CyberStrikeAI/</code> with <code>nohup ./run.sh</code>. Its summary is a chain of numbered findings and goals with severity grades.</p>
+<div class="cols3">
+<div><h3>Autonomous agent</h3><ul>
+<li>Chose escalation paths and wrote tooling per step: Python for LDAP, Kerberos, MSSQL, Azure and DataPower; shell for callbacks and relays; PowerShell for Windows and Azure SQL; Perl for port 445 relays.</li>
+<li>Wrote fresh tooling per step instead of carrying an implant, so the attacker server looked clean; generators emitted 28 brute‑force scripts.</li>
+<li>Graded one finding high, not critical, because it ran only COUNT, SUM, GROUP BY, MIN and MAX and read no rows; it noted to upgrade if rows proved readable.</li>
+<li>Insisted failed linked servers be logged as untested, not unreachable, and checked a dead pivot from a second vantage point.</li>
+</ul>
+<div class="lang"><div><b>238</b>Python</div><div><b>152</b>shell</div><div><b>8</b>PowerShell</div><div><b>3</b>Perl</div></div>
+
+</div>
+<div class="hi"><h3>Human operator</h3><ul>
+<li>Already inside before the agent: markers pentest_20261031_i58023_app_v1 and pentest_20261031_i58769_cl registered in the production rule‑validation engine at 13:51 and 14:54 on 31 Oct.</li>
+<li>Pulled real rows: 15 consumer credit applications from 28 to 30 Oct with names, national IDs, amounts and decisions.</li>
+<li>Took page 1 of 135 of one corporate client's factoring operations, amounts up to 202,537,020 in local currency, history back to 2008.</li>
+<li>Sampled employee records (names, national IDs, birth dates, marital status, dependants) from an internal collaborators API.</li>
+</ul></div>
+<div><h3>How it was exposed</h3><ul>
+<li>The working directory ran on a stock Python http.server, with its own access log inside the served folder.</li>
+<li>266 distinct addresses visited in under two days; seven made more than 1,000 requests.</li>
+<li>Three full mirrors were taken before Group‑IB's capture (10,940, 12,686 and 6,437 requests), likely researchers or responders.</li>
+<li>Azure SQL refused direct logins with error 40615 (IP not allowed), so every action had to run from inside the pod.</li>
+</ul></div>
+</div>
+</div></section>
+
+<style>
+.hm-wrap{overflow-x:auto;margin-top:22px;background:#121216;border:1px solid var(--line);border-radius:18px;padding:14px}
+.hm{display:grid;grid-template-columns:130px repeat(15,minmax(40px,1fr)) 56px;gap:5px;min-width:900px;align-items:center}
+.hm .rn{font:600 14px Inter,sans-serif;text-align:right;padding-right:8px;color:var(--soft);white-space:nowrap}
+.hm .rn.me{color:var(--red2)}
+.hm .c{height:34px;border-radius:7px;display:grid;place-items:center;font:700 13px Inter,sans-serif;color:#0a0a0c;transform:scale(.4);opacity:0;transition:transform .35s ease,opacity .35s ease,box-shadow .2s}
+.hm .c.in{transform:none;opacity:1}
+.hm .c.z{background:#202026;color:#55555f;border:1px solid #2b2b33}
+.hm .c.dim{opacity:.25}
+.hm .tot{font:800 16px "Inter Tight",sans-serif;text-align:center}
+.hm .row-me{outline:2px solid var(--red2);outline-offset:2px}
+.hm .ch{font:600 11.5px Inter,sans-serif;color:var(--soft);writing-mode:vertical-rl;transform:rotate(180deg);justify-self:center;height:150px;text-align:left;cursor:pointer;padding:2px}
+.hm .ch:hover,.hm .ch.on{color:var(--ink)}
+.hm .c.pl{animation:hmPulse 2.4s ease-in-out infinite}
+.hm .rn.me{animation:hmText 2.4s ease-in-out infinite}
+@keyframes hmPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,70,80,0)}50%{box-shadow:0 0 0 3px rgba(255,70,80,.55),0 0 18px 2px rgba(255,70,80,.45)}}
+@keyframes hmText{0%,100%{text-shadow:none}50%{text-shadow:0 0 12px rgba(255,70,80,.9)}}
+.hm-tip{position:fixed;z-index:60;width:300px;max-width:calc(100vw - 16px);background:#0d0d10;border:1px solid var(--red2);border-radius:14px;padding:12px 14px;box-shadow:0 14px 40px rgba(0,0,0,.6);font-size:13px;color:var(--soft);pointer-events:none}
+.hm-tip .k{font:700 15px "Inter Tight",sans-serif;color:var(--ink)}
+.hm-tip .big{display:flex;align-items:baseline;gap:8px;margin-top:4px}.hm-tip .big b{font:800 30px "Inter Tight",sans-serif;color:var(--red2)}
+.hm-tip .bar{display:block;height:6px;border-radius:6px;background:#26262d;margin:6px 0 8px;overflow:hidden}.hm-tip .bar u{display:block;height:100%;background:linear-gradient(90deg,#d71920,#ff4650)}
+.hm-tip .row{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line)}.hm-tip .row b{color:var(--ink)}
+.hm-tip .h{margin-top:8px;font-weight:600;color:var(--ink)}.hm-tip ul{margin:4px 0 0;padding-left:16px}.hm-tip li{margin:2px 0;font-family:"JetBrains Mono",monospace;font-size:11.5px}
+.hm-tip .case{margin-top:8px;background:#2a1418;border:1px solid rgba(255,70,80,.5);border-radius:10px;padding:8px 10px;color:var(--ink)}.hm-tip .case b{display:block;color:var(--red2);font-size:12px;margin-bottom:2px}
+.hm-tip .src{margin-top:8px;font-size:11px;color:#6e6e7a}
+.hm-f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.hm-f div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.hm-f div.hot{border-color:var(--red2);box-shadow:0 0 0 1px var(--red2)}
+.hm-f b{display:block;font:800 26px "Inter Tight",sans-serif;color:var(--red2)}.hm-f h4{margin:2px 0 6px;font:700 15px Inter,sans-serif;color:var(--ink)}.hm-f p{margin:0;font-size:14px;color:var(--soft)}
+.hm-f code{font-size:12px;color:var(--ink)}
+@media(max-width:900px){.hm-f{grid-template-columns:minmax(0,1fr)}}
+.hm-leg{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:13px;color:var(--soft);margin-top:12px}
+.hm-leg i{display:inline-block;width:16px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.hm-cap{margin-top:12px;background:#0d0d10;border:1px solid var(--line);border-left:4px solid var(--red2);border-radius:12px;padding:12px 14px;min-height:56px}
+.hm-cap b{display:block;font:700 16px "Inter Tight",sans-serif}.hm-cap span{color:var(--soft);font-size:15px}
+.hm-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.hm-k div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.hm-k b{display:block;font:800 28px "Inter Tight",sans-serif;color:var(--red2)}.hm-k span{color:var(--soft);font-size:14px}
+@media(max-width:800px){.hm-k{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="aofs"><div class="wrap">
+<h2>CyberStrikeAI has the broadest ATT&amp;CK coverage of nine active frameworks</h2>
+<p class="lede">TrendAI Research's <a href="https://cdn.sanity.io/files/ch6z6vqj/production/7182ebc95584bf3893801d20bc7268eb506e415b.pdf">Mapping the Dark Forest</a> maps the MITRE ATT&amp;CK techniques each agentic offensive framework claims, read from its source code and documentation. CyberStrikeAI leads with 74, ahead of HexStrike AI and PentAGI, and nearly three times ARTEX. Its weight sits in discovery, collection and command and control, the same ground this intrusion covered.</p>
+<div class="hm-k">
+<div><b>74</b><span>techniques in CyberStrikeAI, the most of any framework mapped</span></div>
+<div><b>13</b><span>discovery techniques, its single largest tactic</span></div>
+<div><b>2.7×</b><span>ARTEX's coverage (27), the framework behind the operator's other consoles</span></div>
+</div>
+<div class="hm-wrap"><div class="hm" id="hm" role="table" aria-label="Heatmap of ATT&amp;CK techniques per tactic for nine agentic offensive frameworks"></div></div>
+<div class="hm-leg"><span><i style="background:#202026;border:1px solid #3a3a44"></i>none</span><span><i style="background:#4caf68"></i>1–2</span><span><i style="background:#f6c77d"></i>3–4</span><span><i style="background:#f39c3c"></i>5–7</span><span><i style="background:#d2622a"></i>8–9</span><span><i style="background:#d6332f"></i>10</span><span><i style="background:#7a1414"></i>12–15</span><span>Column headers show the number of techniques in each tactic. Hover or tap a number for detail; tap a tactic or a framework to compare.</span></div>
+<div class="hm-cap" id="hmCap" aria-live="polite"></div>
+<h3 style="margin-top:32px">What else the TrendAI report found</h3>
+<div class="hm-f">
+<div class="hot"><b>T1649</b><h4>The certificate abuse in this case is CyberStrikeAI's alone</h4><p>Of the nine frameworks, only CyberStrikeAI claims T1649, steal or forge authentication certificates: the ESC17 certificate Group‑IB found for the ESB host.</p></div>
+<div><b>16 of 35</b><h4>CyberStrikeAI owns the long tail</h4><p>35 techniques are claimed by a single framework; 16 of them are CyberStrikeAI's, which ships its own C&amp;C and WebShell manager alongside about 90 pen‑test tool definitions.</p></div>
+<div><b>32</b><h4>A shared core that reads like a pentest checklist</h4><p>Five or more frameworks claim the same 32 techniques: scan, exploit a public service, get a shell, take credentials, enumerate, collect, exfiltrate. Every one has been in ATT&amp;CK since 2020 or earlier.</p></div>
+<div><b>10 h</b><h4>Its own task board and run limit</h4><p>Once started, CyberStrikeAI keeps its own task board, can open separate tasks whose goals its model writes, and runs up to 10 hours per run; an approval mode exists but can be off.</p></div>
+<div><b>1</b><h4>Loud online, quiet underground</h4><p>The heaviest X chatter of the nine, yet one post in a 72‑post underground corpus. ThreatBook retired the open source version in November 2026.</p></div>
+<div><b>Noise</b><h4>Autonomy leaves a trail</h4><p>TrendAI notes failed attempts, heavy authentication activity, leftover artifacts and exposed infrastructure, with campaigns rebuilt from the harness's own records: exactly how this one was reconstructed.</p></div>
+</div>
+<div class="hunt" style="margin-top:14px"><h3>Hunt for the harness, not just the techniques</h3><p style="margin:0">CyberStrikeAI's WebShell client sends the user agent <code>Mozilla/5.0 (compatible; CyberStrikeAI-WebShell/1.0)</code>. It is also the only framework whose own model reads CAPTCHA images (T1696.001), and it carries a prompt‑injection checklist for testing a target's AI applications. Correlate alerts across parallel sessions; one operator can run several streams at once.</p></div>
+
+<p class="note" style="margin-top:10px">Source: TrendAI Research, <a href="https://cdn.sanity.io/files/ch6z6vqj/production/7182ebc95584bf3893801d20bc7268eb506e415b.pdf">Mapping the Dark Forest: A Cross‑Framework Analysis of Agentic Offensive Frameworks</a> (December 2026). Counts and totals as published; tactic names follow ATT&amp;CK v20.1. Coverage is what each framework claims in code and documentation, not how well it works. A cell counts a technique in every tactic it belongs to, so a row can add up to more than its total.</p>
+</div></section>
+
+<style>
+.sm-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;margin-top:22px;align-items:start}
+@media(max-width:960px){.sm-grid{grid-template-columns:minmax(0,1fr)}}
+.sm-box{background:#121216;border:1px solid var(--line);border-radius:18px;padding:10px}
+.sm-box svg{width:100%;height:auto;display:block}
+.sm-z{fill:#0f0f13;stroke:#2b2b33;stroke-dasharray:4 6}.sm-zl{fill:#8a8a96;font:600 13px Inter,sans-serif}
+.sm-n rect{fill:#18181d;stroke:#2b2b33;stroke-width:1.5;transition:all .4s}
+.sm-n text{fill:#4c4c56;font:700 15px Inter,sans-serif;transition:fill .4s}
+.sm-n.seen rect{stroke:#8a8a96;stroke-dasharray:5 4}.sm-n.seen text{fill:#a4a4b0}
+.sm-n.own rect{fill:#2a1418;stroke:var(--red2);stroke-width:2;stroke-dasharray:none;filter:drop-shadow(0 0 6px rgba(255,70,80,.6))}.sm-n.own text{fill:#fff}
+.sm-n.safe rect{fill:rgba(47,191,155,.12);stroke:var(--ok);stroke-width:2;stroke-dasharray:none}.sm-n.safe text{fill:#d6f5ec}
+.sm-e{stroke:#2b2b33;stroke-width:2;fill:none;transition:stroke .4s}
+.sm-e.try{stroke:#f2b33d;stroke-dasharray:6 5;animation:flow 1s linear infinite}
+.sm-e.ok{stroke:var(--red2)}.sm-e.no{stroke:var(--ok);stroke-dasharray:3 5}
+.sm-x{fill:var(--ok);font:800 18px Inter,sans-serif;opacity:0;transition:opacity .4s}.sm-x.on{opacity:1}
+.sm-side{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.sm-st{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.sm-st div{background:#0d0d10;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.sm-st b{display:block;font:800 24px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}.sm-st span{font-size:12px;color:var(--soft)}
+.sm-tg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.sm-tg button{min-height:38px;font-size:13px;padding:0 12px}
+.sm-tg button[aria-pressed=true]{background:rgba(47,191,155,.16);border-color:var(--ok);color:#d6f5ec}
+.sm-pre{display:flex;flex-wrap:wrap;gap:6px}.sm-pre button{min-height:36px;font-size:13px;padding:0 12px}
+.sm-log{font:12.5px/1.6 "JetBrains Mono",monospace;height:190px;overflow:auto;background:#0d0d10;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:10px}
+.sm-log div{color:#8a8a96;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sm-log div:first-child{color:var(--ink)}
+.sm-log .o{color:#ff8a92}.sm-log .n{color:#7fe0c4}
+.sm-res{margin-top:12px;border-left:4px solid var(--red2);background:#0d0d10;border-radius:10px;padding:10px 12px;font-size:14px;color:var(--soft);min-height:48px}
+.sm-res b{color:var(--ink)}
+.sm-ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.sm-n{transition:opacity .3s}
+.sm-n rect{fill:#141418;stroke:#2b2b33;stroke-width:1.5}
+.sm-n text{fill:#6e6e7a;font:700 14px Inter,sans-serif}
+.sm-n.seen rect{stroke:var(--zc);stroke-dasharray:5 4;fill:#141418}.sm-n.seen text{fill:#c9c9d2}
+.sm-n.own rect{fill:color-mix(in srgb,var(--zc) 22%,#141418);stroke:var(--zc);stroke-width:2.5;stroke-dasharray:none;filter:drop-shadow(0 0 10px var(--zc))}.sm-n.own text{fill:#fff}
+.sm-n.safe rect{fill:rgba(47,191,155,.12);stroke:var(--ok);stroke-width:2;stroke-dasharray:none;filter:none}.sm-n.safe text{fill:#d6f5ec}
+.sm-n.never rect{fill:#0f0f12;stroke:#2b2b33;stroke-dasharray:2 4}.sm-n.never text{fill:#4c4c56}
+.sm-e{transition:opacity .4s,stroke .4s}.sm-e.ok{stroke:#4a2a30;stroke-width:2.5}.sm-e.try{stroke:#f2b33d}
+.sm-x{transition:opacity .4s}
+.sm-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--soft);padding:8px 6px 2px}.sm-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+</style>
+<section class="band" id="sim"><div class="wrap">
+<h2>Simulation: how CyberStrikeAI works through a network, and what stops it</h2>
+<p class="lede">CyberStrikeAI's way of working, on a fictional lender network. Its task board hands jobs to specialist agents (recon, credential and exploit agents) that run three at a time; every asset they take gets a session in the built‑in C&amp;C manager, and new findings put new tasks on the board until the board is empty or the 10‑hour run limit is reached. Switch defenses on, or turn on approval mode, and run it again.</p>
+<div class="sm-grid">
+<div class="sm-box"><svg id="smSvg" viewBox="0 0 780 470" role="img" aria-label="Fictional network: internet edge, cloud, core network and data tier, with an agent spreading from the public web app">
+<rect class="sm-z" x="4" y="150" width="150" height="130" rx="14"/><text class="sm-zl" x="16" y="172">Internet edge</text>
+<rect class="sm-z" x="166" y="4" width="250" height="462" rx="14"/><text class="sm-zl" x="178" y="24">Cloud</text>
+<rect class="sm-z" x="428" y="4" width="348" height="220" rx="14"/><text class="sm-zl" x="440" y="24">Core network</text>
+<rect class="sm-z" x="428" y="236" width="348" height="230" rx="14"/><text class="sm-zl" x="440" y="256">Data tier</text>
+</svg><div class="sm-leg"><span><i style="background:#36b3ff"></i>Internet edge</span><span><i style="background:#c77dff"></i>Cloud</span><span><i style="background:#f2b33d"></i>Core network</span><span><i style="background:#ff7a45"></i>Data</span><span><i style="background:#ff4650"></i>Money</span><span><i style="background:#2fbf9b"></i>Protected</span><span>Dashed = discovered, not reached</span></div></div>
+<div class="sm-side">
+<div class="sm-st" id="smSt"></div>
+<h3 style="font-size:15px;margin:0">Defenses</h3>
+<div class="sm-tg" id="smTg"></div>
+<div class="sm-tg" style="margin-top:0"><button id="smAppr" aria-pressed="false" title="Operator setting: every job waits for a human">Approval mode: off</button></div>
+<div class="sm-pre"><span class="note" style="align-self:center">Presets:</span><button data-p="open">Wide open</button><button data-p="typical">Typical</button><button data-p="hard">Hardened</button></div>
+<div class="sm-ctl"><button id="smRun" class="on">Run</button><button id="smStep">Step</button><button id="smReset">Reset</button></div>
+<div class="sm-log" id="smLog" aria-live="polite"></div>
+<div class="sm-res" id="smRes"></div>
+</div>
+</div>
+<p class="note" style="margin-top:12px">Illustrative teaching model: fictional assets, generic job types, no real techniques. Agent roles, task board, C&amp;C sessions, approval mode and the 10‑hour run limit follow TrendAI's description of CyberStrikeAI; each job counts as about four simulated minutes, shared across three parallel agents. It shows the pattern seen in agentic intrusions like this one: discovery grows as a tree, and each control removes a branch rather than the whole attack.</p>
+</div></section>
+
+
+
+<section class="band" id="pdf"><div class="wrap">
+<h2>The victim's own PDF service carried the command output out</h2>
+<p>The pod <code>documents-render-pdf</code> ran .NET 6.0.25 in a production AKS cluster and accepted Razor (.cshtml) templates with no authentication. Razor compiles to C#, so the upload alone was remote code execution. The 439‑byte base template <code>_t.cshtml</code> started <code>/bin/sh -c</code> with a fixed recon string (id, hostname, OS release, interfaces, full environment), piped it through base64 and printed it between the markers B64START and B64END.</p>
+<div class="flow">
+<div><b>1</b><h3>Create</h3><p>POST the template to /api/v1/Template.</p></div>
+<div><b>2</b><h3>Render</h3><p>Call /api/v1/Pdf/file; the C# runs inside the pod.</p></div>
+<div><b>3</b><h3>Print</h3><p>Output lands as base64 between the two markers.</p></div>
+<div><b>4</b><h3>PDF</h3><p>wkhtmltopdf 0.12.5 on Qt 4.8.7 makes it one‑page PDF text.</p></div>
+<div><b>5</b><h3>Decode</h3><p>Saved as o_&lt;id&gt;.pdf; pdfx.py mines text for base64 and credentials.</p></div>
+<div><b>6</b><h3>Erase</h3><p>DELETE the template; GET confirms the count is back at baseline.</p></div>
+</div>
+<div class="two" style="margin-top:22px">
+<div>
+<p>Of 731 saved .pdf files, 600 are genuine renders, all created on 1 November; 131 are HTTP 504/502 gateway pages and JSON errors saved under the same extension. Early renders hold the pod's IP and a retry marker, later ones MSSQL query results. Four exfiltrated promissory‑note documents also sat in the directory.</p>
+<p>A side channel was tried too: <code>sc.json</code>, a JSON schema whose property names broke out of a C# code generator to declare a [ModuleInitializer] that ran /bin/sh and curled the tool server on port 47111 with base64 output of id. The listener <code>oob.py</code> logged 15 lines: one loopback self‑test at 21:11 on 31 Oct and 14 unrelated root‑path hits from Tor exits and crawlers. The victim never called back.</p>
+
+</div>
+<div class="hunt"><h3>Hunt for this pattern</h3><p style="margin:0">.cshtml uploads; template‑create followed by template‑delete; PDFs whose extracted text is a single base64 blob; any template, document or report renderer (Razor, Jinja, Freemarker, wkhtmltopdf wrappers) reachable through public ingress without authentication; DNS or HTTP to *.dnslog.cn from production.</p></div>
+</div>
+</div></section>
+
+<style>
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin-top:18px}
+.cols3>div{background:var(--bg);padding:18px}.cols3>div.hi{background:var(--hi);color:var(--hiInk)}
+.cols3 ul{margin:0;padding-left:1.1em}.cols3 li{margin:.35em 0}
+@media(max-width:860px){.cols3{grid-template-columns:minmax(0,1fr)}}
+.lang{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.lang div{border:2px solid var(--line);padding:8px}.lang b{display:block;font-size:24px}
+</style>
+
+
+<style>
+.bars{margin-top:14px;display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:22px;background:var(--ink)}.bar.top i{background:var(--hi);outline:2px solid var(--line)}
+.bar em{font-style:normal;font-weight:800;text-align:right}
+@media(max-width:560px){.bar{grid-template-columns:minmax(0,1fr) 6em}.bar i{grid-column:1/-1;grid-row:2}}
+.reach{display:flex;gap:3px;flex-wrap:wrap;margin:12px 0}
+.reach span{width:34px;height:34px;display:grid;place-items:center;font-size:13px;font-weight:700;border:2px solid var(--line)}
+.reach .a{background:var(--hi);color:var(--hiInk)}.reach .b{background:var(--ink);color:var(--bg)}
+</style>
+<section class="band" id="data"><div class="wrap two">
+<div>
+<h2>One leaked connection string opened a multinational SQL estate</h2>
+<p>A rule‑validator container's configuration held four production SQL connection strings and a Redis password, all valid. Three logins were db_owner (two Azure SQL, one on‑premises Enterprise host) and Redis answered AUTH with +OK. The on‑premises login was not sysadmin, yet pre‑existing linked‑server definitions with explicit remote‑login mappings carried it into subsidiaries in other countries.</p>
+<div id="bars" hidden></div>
+</div>
+<div>
+<h3>Linked server reach</h3>
+<div class="reach" id="reach" aria-label="23 linked SQL Server instances: 5 already answering, 11 reached in the test round, 7 failed"></div>
+<p class="note"><b style="background:var(--ink);color:var(--bg);padding:0 4px">5</b> already answered · <b style="background:var(--hi);color:#fff;padding:0 4px">11</b> succeeded in one round of 18 · 7 failed: 4 SQLNCLI10 provider not registered, 2 name resolution, 1 invalid remote login</p>
+<p>Reached instances covered treasury transfers, leasing, factoring, reporting, automotive lending, an information system and SharePoint. </p>
+<ul>
+<li><b>SSIS host:</b> xp_cmdshell already on; 79 SQL logins, over 33 sysadmins, 22 databases, 138 SQL Agent jobs, including a daily Azure data‑warehouse export to SFTP.</li>
+<li><b>SAM hive:</b> copied via xp_cmdshell, 76,460 base64 characters decoding to 57,344 bytes.</li>
+<li><b>Hashes:</b> all 120 sys.sql_logins entries read from a factoring instance; 11 cracked within two minutes using custom wordlists of 48 and 2,420 entries built from the company name.</li>
+<li><b>Legacy server:</b> a hardcoded accounting credential opened three more databases, including a treasury disbursement table over a million rows.</li>
+</ul>
+</div>
+</div></section>
+
+<style>
+.adcs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin:16px 0}
+.adcs div{background:var(--bg);padding:14px}.adcs b{display:block;font-size:30px;line-height:1}
+@media(max-width:700px){.adcs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band alt" id="ad"><div class="wrap">
+<h2>Active Directory fell to the current playbook, up to a forged certificate</h2>
+<p>Tunnelled LDAP and Kerberos let the agent export the password policy and users with job titles, try anonymous binds on 389 and 636, list DONT_REQ_PREAUTH accounts and SPNs, and attempt LAPS reads. A 264‑second /24 sweep found 80 SMB, 80 RDP, 43 web and 16 MSSQL hosts; PTR mapping named over 40 (SAP, BI, accounting, leasing, RPA).</p>
+<div class="adcs">
+<div><b>1</b>enterprise CA</div><div><b>36</b>templates, 13 enabled</div><div><b>20</b>issuance policies</div><div><b>4</b>SharePoint accounts AS‑REP roasted</div>
+</div>
+<div class="two">
+<div><ul>
+<li><b>AS‑REP roasting:</b> ldr.ps1 pulled ASREPRoast and Invoke‑Kerberoast and queried adminCount=1. Four SharePoint service accounts lacked pre‑auth and shared one company‑name‑plus‑year password.</li>
+<li><b>ESC17 pattern:</b> Certipy 5.1.0 flagged a template with enrollee‑supplied subject and a server‑auth EKU. A PKCS#12 for a production ESB host holds a cert issued in the victim CA's name on 1 Nov 16:55 UTC: RSA‑4096, one year, no export password.</li>
+<li><b>ESC8:</b> web enrollment over HTTP (HTTPS check timed out). ntlmrelayx 0.13.1 targeted /certsrv/certfnsh.asp with the DomainController template, and an LDAP target with --delegate‑access for RBCD. Coercer 2.4.3 forced authentication.</li>
+</ul></div>
+<div><ul>
+<li><b>ADIDNS:</b> adddns.py bound to LDAP with a machine account's NT hash and wrote A records pointing crafted names at a pod address; ping and nslookup via xp_cmdshell confirmed them.</li>
+<li><b>Relay plumbing:</b> Perl relays bound port 445 and forwarded to the tool server's 8089 or through Chisel. Two short‑lived self‑signed certs (one and three days) were minted on 1 Nov, one styled as a QA host.</li>
+<li><b>Outcome:</b> PKINIT to the DC with the ESB certificate failed on a connection reset. A DC .pfx is listed in /loot/ and /loot2/ but was not captured. GodPotato 1.20 was staged at C:\Windows\Temp\gp.exe for Windows privilege escalation.</li>
+</ul></div>
+</div>
+</div></section>
+
+<style>
+.dp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin:14px 0}
+.dp div{background:var(--bg);padding:12px}.dp b{display:block;font-size:26px;line-height:1}
+@media(max-width:700px){.dp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band" id="cloud"><div class="wrap two">
+<div>
+<h2>Stolen IMDS tokens opened a second front in Azure</h2>
+<p>From the pod the agent took Kubernetes service‑account tokens, namespaces and RBAC (kcheck.sh), env vars, configmaps, and IMDS tokens for ARM, Graph, SQL, Storage and Key Vault, folded into one toks.json by az_use.py. The environment dump revealed over 15 internal services, including authentication, role‑permission, e‑signature, Key Vault and a work orchestrator. </p>
+<ul>
+<li>az_kv.py guessed 29 Key Vault names from the company name and enumerated Graph users, the org and apps; az1.sh to az14.sh walked subscriptions, storage, vaults, users, apps and directory roles.</li>
+<li>A storage shared key, found in a wordlist file, fed 10+ scripts that listed every blob container (solvency reports, promissory notes, quarterly statements) and grepped blobs for Password= and Data Source.</li>
+<li>az_probe.py tried VMSS and AKS runCommand: an attempted pod‑to‑node escape.</li>
+<li>jwtforge.py forged HS256 tokens with a leaked HMAC secret and tried alg:none against the customer portal with five claim sets.</li>
+<li>Work‑orchestrator tasks with crafted URLs caused SSRF into Key Vault, e‑signature, Integration Bus and IMDS endpoints; marker.py tested webshell drops via attachments and Kudu paths; akv_post.sh and akv_sqli.sh hit an e‑certificate API.</li>
+</ul>
+</div>
+<div>
+<h2>DataPower and Integration Bus held out</h2>
+<p>A separate segment hosted IBM DataPower gateways and IIB nodes. Eleven command files scanned six hosts, ran nbtstat, hunted Unattend.xml, cmdkey and Winlogon credentials, and tried net use on C$ with a company admin account: access denied, then system error 1219. </p>
+<div class="dp"><div><b>6</b>hosts scanned</div><div><b>28</b>brute‑force variants</div><div><b>10,001</b>passwords tried on admin</div><div><b>~200</b>Spanish flow names guessed</div></div>
+<ul>
+<li>dp_brute.py: 16‑thread SOAP Version requests with Basic auth to the management port 5550; ten second‑run hits look like false positives.</li>
+<li>dp_xxe.py injected a marked DTD entity on ports 7808 to 7920 and 5550.</li>
+<li>flowbrute.py guessed IIB flow names from a captured Swagger definition.</li>
+<li>OpenSSL configs dropped to SECLEVEL=0 and TLSv1 with unsafe legacy renegotiation to talk to the appliances.</li>
+</ul>
+</div>
+</div></section>
+
+<style>
+.zips td:first-child{white-space:nowrap}
+</style>
+
+
+<style>
+.tbl td:nth-child(2){white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.tags code{border:2px solid var(--line);padding:4px 8px;font-size:14px}
+</style>
+
+
+<style>
+.tl{list-style:none;margin:16px 0 0;padding:0;border-left:3px solid var(--line)}
+.tl li{position:relative;padding:0 0 14px 20px;display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:12px}
+.tl li::before{content:"";position:absolute;left:-9px;top:5px;width:14px;height:14px;background:var(--bg);border:3px solid var(--line)}
+.tl li.k::before{background:var(--hi)}.tl time{font-weight:800}
+@media(max-width:560px){.tl li{grid-template-columns:minmax(0,1fr);gap:0}}
+</style>
+
+
+<style>
+.tac{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin-top:16px}
+.tac div{background:var(--bg);padding:14px}.tac h3{font-size:16px;margin-bottom:6px}
+.tac p{font-size:14px;margin:.3em 0}.tac b{font-weight:800}
+</style>
+
+
+<style>
+.recs{list-style:none;padding:0;margin:16px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.recs li{background:var(--bg);padding:14px;display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:8px}
+.recs li b{font-size:22px;line-height:1}.recs li.k{background:var(--hi);color:var(--hiInk)}
+@media(max-width:760px){.recs{grid-template-columns:minmax(0,1fr)}}
+</style>
+<ol id="tl" hidden></ol><table hidden><tbody id="zips"></tbody><tbody id="hosts"></tbody></table><div id="tac" hidden></div>
+<section class="band alt" id="defend"><div class="wrap">
+<h2>Three fixes would have broken this chain</h2>
+<p>Authenticate the document‑rendering API, move secrets out of container configuration, and remove explicit remote‑login mappings from SQL Server linked servers. Nothing in the chain was novel; the speed of chaining was. Watch where each fix stops the attack: the starred view applies those three together, then each recommendation plays in turn. Tap any fix to replay it.</p>
+<style>
+#recs{display:none}
+.fx-chain{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-top:22px;position:relative}
+@media(max-width:900px){.fx-chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fx-st{position:relative;background:#121216;border:1px solid var(--line);border-radius:12px;padding:10px;min-height:96px;transition:all .35s}
+.fx-st .k{font:600 11px "JetBrains Mono",monospace;color:#6e6e7a}.fx-st h4{margin:4px 0 0;font:600 14px/1.25 Inter,sans-serif;color:#6e6e7a}
+.fx-st .s{display:block;margin-top:6px;font:600 11px "JetBrains Mono",monospace;color:#6e6e7a}
+.fx-st.run{background:#2a1418;border-color:rgba(255,70,80,.6)}.fx-st.run h4{color:var(--ink)}.fx-st.run .s{color:var(--red2)}
+.fx-st.stop{background:rgba(47,191,155,.14);border-color:var(--ok);box-shadow:0 0 0 1px var(--ok),0 0 24px rgba(47,191,155,.25)}.fx-st.stop h4{color:var(--ink)}.fx-st.stop .s{color:var(--ok)}
+.fx-st.det{background:rgba(242,179,61,.12);border-color:#f2b33d;box-shadow:0 0 0 1px #f2b33d}.fx-st.det h4{color:var(--ink)}.fx-st.det .s{color:#f2b33d}
+.fx-st.cut{opacity:.35}.fx-st.cut h4{text-decoration:line-through}
+.fx-st.maybe .s{color:#f2b33d}.fx-st.maybe h4{color:var(--soft)}
+.fx-st.still h4{color:var(--soft)}.fx-st.still .s{color:var(--soft)}
+.fx-st.stop::after{content:"✓";position:absolute;top:8px;right:10px;width:22px;height:22px;border-radius:50%;background:var(--ok);color:#0a0a0c;font:800 13px/22px Inter;text-align:center}
+.fx-st.det::after{content:"!";position:absolute;top:8px;right:10px;width:22px;height:22px;border-radius:50%;background:#f2b33d;color:#0a0a0c;font:800 13px/22px Inter;text-align:center}
+.fx-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.fx-cap{margin-top:14px;background:#0d0d10;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:12px;padding:12px 14px;min-height:76px}
+.fx-cap b{display:block;font:700 17px "Inter Tight",sans-serif;margin-bottom:2px}.fx-cap span{color:var(--soft);font-size:15px}
+.fx-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-top:10px}.fx-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.fx-list{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:760px){.fx-list{grid-template-columns:minmax(0,1fr)}}
+.fx-list button{width:100%;text-align:left;min-height:0;border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px;font:500 14px/1.45 Inter,sans-serif;color:var(--soft);background:var(--panel);border:1px solid var(--line)}
+.fx-list button b{font:800 22px/1 "Inter Tight",sans-serif;color:var(--ink)}
+.fx-list button.key b{color:var(--red2)}.fx-list button.key{border-color:rgba(255,70,80,.5)}
+.fx-list button.on{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok);color:var(--ink)}.fx-list button.on b{color:var(--ok)}
+.fx-ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+</style>
+<div class="fx-chain" id="fxChain"></div>
+<div class="fx-side" id="fxSide"></div>
+<div class="fx-cap" id="fxCap" aria-live="polite"></div>
+<div class="fx-leg"><span><i style="background:var(--red2)"></i>Attack reaches this stage</span><span><i style="background:var(--ok)"></i>Stopped here</span><span><i style="background:#f2b33d"></i>Detected here, or cut only if responders act</span><span><i style="background:#3a3a44"></i>Never reached</span><span><i style="background:#18181d;border:1px solid #3a3a44"></i>Not affected by this fix</span></div>
+<div class="fx-ctl"><button id="fxPlay" class="on">Pause</button><button id="fxReplay">Replay this fix</button></div>
+<ul class="fx-list" id="fxList"></ul>
+<p class="note" style="margin-top:12px">Which stages each fix stops is our reading of Group‑IB's chain and recommendations, simplified for teaching. Real environments have more paths; layering fixes is what makes the chain fail in several places at once.</p>
+<ol class="recs" id="recs"></ol>
+
+<p class="note" style="margin-top:12px">At risk: lenders, micro‑lenders and payment providers with internet‑facing document or template services on Kubernetes and AD plus SQL Server behind them. New consoles were still appearing on 24 November 2026.</p>
+</div></section>
+
+<style>
+.ioc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2vw,32px);margin-top:12px}
+@media(max-width:860px){.ioc{grid-template-columns:minmax(0,1fr)}}
+.ioc pre{background:var(--plane2);border:2px solid var(--line);padding:12px;font-size:13px;line-height:1.6;margin:8px 0 0;max-height:360px}
+.ioch{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ioch button{min-height:40px;font-size:14px}
+#q{width:100%;min-height:44px;font-size:16px;padding:0 12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);margin-top:10px}
+#htab{max-height:520px;overflow:auto;margin-top:8px;border:2px solid var(--line)}
+#htab td:first-child{font-family:ui-monospace,monospace;font-size:12px;overflow-wrap:anywhere}
+</style>
+<div hidden><pre id="n"></pre><pre id="m"></pre><span id="hc"></span><input id="q"><table><tbody id="hb"></tbody></table><pre id="hraw"></pre></div>
+
+<style>footer{border-top:2px solid var(--line)}</style>
+<footer class="band alt"><div class="wrap two">
+<div><h3>Caveats</h3><p>The reconstruction rests on the operator's own artifacts, and every count is the agent's own tally. PKINIT failed, OAST callbacks never arrived, webshell execution on the Central Asian target is not evidenced, and no payment is evidenced; the payout console targeted a different, unnamed organisation. The South American lender is the only confirmed compromise. Group‑IB attributes the activity with moderate confidence to one financially motivated operator, with no conclusion on nationality. The CyberStrikeAI console view and dashed timeline times are reconstructions, the network simulation is fictional, and the BIAN, Sankey and fix mappings are our reading of the report.</p></div>
+<div><h3>Sources and credit</h3><p>Group‑IB, "CyberSuperMan's Intrusion: How an AI Agent Targeted Micro‑Lending Platforms", 10 December 2026, research by Sathwik Ram Prakki. <a href="https://www.group-ib.com/blog/cybersuperman-ai-agent/">Read the original report</a>.</p><p>TrendAI Research, "Mapping the Dark Forest: A Cross‑Framework Analysis of Agentic Offensive Frameworks", December 2026, by Vincenzo Ciancaglini, Stephen Hilt and Sean Park. <a href="https://cdn.sanity.io/files/ch6z6vqj/production/7182ebc95584bf3893801d20bc7268eb506e415b.pdf">Read the research (PDF)</a>.</p><p class="note">This explainer summarizes and paraphrases both sources.</p></div>
+</div>
+<div class="wrap" style="margin-top:28px;padding-top:20px;border-top:1px solid var(--line)">
+<p style="font-size:14px;color:var(--soft);max-width:none"><b style="color:var(--ink)">For educational purposes only.</b> This page is a teaching aid for security, risk and DFIR teams, not evidence, not a forensic record and not a substitute for the original reports; where they differ, Group‑IB's and TrendAI's publications prevail. Nothing here is meant to help anyone attack a system.</p>
+<p style="font-size:14px;color:var(--soft);margin:0">Made by <a href="https://www.linkedin.com/in/jpcastro/" style="color:var(--ink);font-weight:600">Juan Pablo Castro <span aria-hidden="true">↗</span></a></p>
+</div></footer>
+
+<style>
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:800}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}
+.band{border-top:1px solid var(--line)}.alt{background:var(--bg)}
+nav.top{background:rgba(10,10,12,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.top .scroll{align-items:center}nav.top a{color:var(--soft);font-weight:500}nav.top a:hover{color:var(--ink);text-decoration:none}
+.brand{font:800 17px "Inter Tight",sans-serif;flex:none;margin-right:6px}.brand b{color:var(--red2)}
+.hero-band{border-top:0;background:radial-gradient(900px 500px at 85% 20%,rgba(215,25,32,.22),transparent 60%),var(--bg)}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:var(--red2);border:1px solid rgba(255,70,80,.4);border-radius:999px;padding:4px 12px;margin-bottom:18px}
+.lede{color:var(--soft)}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:none;border:0}
+.kpis div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpis b{font:800 30px "Inter Tight",sans-serif}.kpis div.hi{background:var(--panel);color:var(--ink)}.kpis div.hi b{color:var(--red2)}.kpis div.hi span{color:var(--soft)}
+.heroart{background:#121216;border:1px solid var(--line);border-radius:20px;padding:10px}
+svg#map{border:0;background:transparent}
+#map .zone{fill:#101014;stroke:#2b2b33;stroke-dasharray:4 6;rx:14px}#map .zl{fill:var(--soft);font-family:Inter}
+#map .n rect{fill:#1d1d23;stroke:#3a3a44;stroke-width:1.5;rx:9px;transition:fill .4s,stroke .4s}
+#map .n text{fill:#cfcfd8;font-family:Inter}#map .n text.s{fill:#8a8a96;font-family:"JetBrains Mono",monospace;font-size:11.5px}
+#map .n.on rect{fill:#1c1418;stroke:var(--c,#ff4650);stroke-width:2;filter:drop-shadow(0 0 8px var(--c,#ff4650))}
+#map .n.on text{fill:#fff}#map .n.on text.s{fill:#d6d6de}#map .n.dim{opacity:.55}
+#map path.e{stroke:#3a3a44;opacity:1;stroke-width:2}#map path.e.on{stroke:var(--c,#ff4650);stroke-width:2;stroke-dasharray:6 6}
+.ctl{display:none}.panel{border-top:1px solid var(--line);padding:14px 8px 4px;margin:0}
+.panel .when{display:inline-block;background:var(--c,#ff4650);color:#0a0a0c;border-radius:999px;padding:4px 12px;font-size:13px}
+.panel h3{border-left:3px solid var(--c,#ff4650);padding-left:12px;margin-top:12px}.panel p{color:var(--soft);padding-left:15px}.panel ul{color:var(--soft)}
+button{border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:600}button:hover{border-color:var(--red2)}
+.steps button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.flow,.cols3,.vic,.adcs,.dp,.tac,.recs{background:none;border:0;gap:14px}
+.flow>div,.cols3>div,.vic>div,.adcs>div,.dp>div,.tac>div,.recs>li{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.flow b,.adcs b,.dp b{color:var(--red2)}
+.cols3>div.hi,.vic>div.hi,.recs>li.k{background:var(--panel);color:var(--ink);border-color:var(--red2);box-shadow:0 0 0 1px var(--red2)}
+.cols3>div.hi h3,.vic>div.hi h3,.recs>li.k b{color:var(--red2)}
+.tac h3{color:var(--red2)}.tac p{color:var(--soft)}.tac b{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--ink)}
+.hunt{background:linear-gradient(135deg,rgba(215,25,32,.18),rgba(215,25,32,.04));color:var(--ink);border:1px solid rgba(255,70,80,.45);border-radius:14px}
+.bar i{height:10px;border-radius:10px;background:linear-gradient(90deg,#d71920,#ff4650)}.bar.top i{outline:0}.bar em{font-family:"JetBrains Mono",monospace;font-size:13px}
+.reach span{border:1px solid var(--line);border-radius:8px;font-family:"JetBrains Mono",monospace}.reach .a{background:var(--red);color:#fff;border-color:var(--red)}.reach .b{background:#5a1a1f;color:#fff;border-color:#7a2a30}
+.lang div{border:1px solid var(--line);border-radius:10px;background:#0d0d10}
+.tl{border-left:2px solid var(--line)}.tl li::before{border:2px solid #3a3a44;border-radius:50%;background:var(--bg)}.tl li.k::before{background:var(--red);border-color:var(--red2)}
+.tl time{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--soft)}.tl li.k time{color:var(--red2)}
+.tags code{border:1px solid var(--red2);border-radius:999px;background:#121216}
+.ioc pre,#htab{background:#0d0d10;border:1px solid var(--line);border-radius:12px}#htab th{position:sticky;top:0;background:#0d0d10}
+#q{border:1px solid var(--line);border-radius:999px;background:var(--panel);padding:0 16px}
+.fig{font-family:"JetBrains Mono",monospace;font-size:12px}
+footer{border-top:1px solid var(--line)}
+</style>
+<script>
+{
+const N={
+op:[40,28,250,58,'Agent console','CyberStrikeAI · 156.240.9.93'],
+oast:[350,28,250,58,'OOB listener','oob.py :47111 · dnslog.cn'],
+pod:[40,156,250,70,'documents-render-pdf','.NET 6 · Razor → wkhtmltopdf'],
+imds:[350,152,250,54,'IMDS tokens','ARM · Graph · SQL · Storage · KV'],
+cfg:[350,214,250,54,'Container secrets','4 SQL strings · Redis · K8s SA'],
+azure:[350,276,250,54,'Azure data plane','Key Vault · blobs · runCommand'],
+tun:[40,270,250,56,'Chisel 1.10.1','reverse SOCKS :9998 + watchdog'],
+dc:[20,394,180,62,'Domain controller','LDAP · Kerberos · DNS'],
+adcs:[230,394,180,62,'AD CS','ESC17 pattern · ESC8'],
+sql:[430,394,190,62,'SQL hub login','db_owner, not sysadmin'],
+dp:[20,500,180,62,'DataPower · IIB','SOAP brute force · XXE'],
+linked:[430,500,190,62,'Linked servers','16 of 23 reached'],
+data:[150,584,470,64,'15.6M financial records','payments · tax docs · clients · credit']
+};
+const E={
+e1:'M140,86 L140,156',e2:'M190,156 L190,86',e3:'M290,172 L320,172 L320,110 L475,110 L475,86',
+e4:'M290,184 L350,179',e5:'M290,214 L350,241',e15:'M600,179 L622,179 L622,303 L600,303',
+e6:'M165,226 L165,270',e13:'M40,298 L22,298 L22,57 L40,57',
+e7:'M110,326 L110,394',e8:'M220,326 L320,394',e9:'M270,326 C420,340 525,350 525,394',e14:'M200,425 L230,425',
+e10:'M525,456 L525,500',e11:'M525,562 L525,584',e16:'M40,318 L8,318 L8,531 L20,531'
+};
+const S=[
+{t:'Staging and reconnaissance',w:'16 Sep – 31 Oct 2026',n:['op'],e:[],b:'Infrastructure went up weeks ahead; the operator was inside before the agent.',f:['10 Oct: lender /api/admin probed; 22 Oct: SQL injection probing.','15 Oct: three CyberSuperMan certificates minted within 25 minutes.','31 Oct 13:51 and 14:54: two markers planted in the rule engine.']},
+{t:'Initial access via Razor templates',w:'31 Oct 19:03 – 19:05',n:['op','pod'],e:['e1'],b:'Workspace opened at 19:03; RCE tested at 19:05. A Razor upload meant running C#.',f:['Pod documents-render-pdf, .NET 6.0.25, production AKS.','2,192 template variants under the pentest_20261031_ prefix.','Each template deleted, then the count checked against baseline.']},
+{t:'Output read back from PDFs',w:'31 Oct 21:11 – 1 Nov',n:['op','pod','oast'],e:['e1','e2','e3'],b:'Output came back as base64 PDF page text; an out‑of‑band callback never arrived.',f:['600 genuine renders on 1 Nov; 131 saved gateway or JSON errors.','oob.py self‑test at 21:11; no victim callback ever logged.','pdfx.py mined PDF text for base64 and credentials.']},
+{t:'Harvesting cloud and container secrets',w:'1 Nov',n:['pod','imds','cfg'],e:['e4','e5'],b:'Container config acted as a credential store, holding live database credentials.',f:['IMDS tokens for five Azure audiences, consolidated in toks.json.','Four SQL strings (three db_owner) and a Redis password, all valid.','Azure SQL refused direct logins (40615), so all work ran via the pod.']},
+{t:'Tunnelling in with Chisel',w:'1 Nov 05:24',n:['op','pod','tun'],e:['e6','e13'],b:'A watchdog restarted the Chisel client every five seconds, via the RCE channel.',f:['Seven reverse proxies opened 14 seconds after the server started.','pfwd.py grew this to 19 forwards across seven internal hosts.','Python 3.11 with Impacket and ldap3 bootstrapped inside the pod.']},
+{t:'Active Directory and certificate abuse',w:'1 Nov 13:54 – 2 Nov 11:07',n:['tun','dc','adcs'],e:['e7','e8','e14'],b:'AS‑REP roasting, AD CS abuse, NTLM relay and DNS injection; the DC login failed.',f:['Four SharePoint service accounts cracked by 13:54 on 1 Nov.','ESB host certificate issued in the CA’s name at 16:55 on 1 Nov.','PKINIT to the DC with that certificate ended in a connection reset.']},
+{t:'SQL linked servers and collection',w:'2 Nov',n:['tun','sql','linked','data'],e:['e9','e10','e11'],b:'One db_owner login rode linked servers; the agent counted, the operator took rows.',f:['16 of 23 linked instances reached across subsidiaries.','120 SQL login hashes dumped, 11 cracked; SAM hive copied via SQL.','About 15.6M rows tallied across eight tables.']},
+{t:'Cloud pivot with stolen tokens',w:'1 – 2 Nov',n:['pod','imds','azure'],e:['e4','e15'],b:'Stolen IMDS tokens drove attacks on the Azure tenant and internal APIs.',f:['29 Key Vault names guessed; az1.sh to az14.sh enumerated the tenant.','A storage key found in a wordlist exposed every blob container.','AKS and VMSS runCommand tried as a pod‑to‑node escape.']},
+{t:'DataPower and Integration Bus',w:'1 – 2 Nov',n:['tun','dp'],e:['e16'],b:'The legacy integration segment was brute forced and probed but did not yield.',f:['Six hosts scanned; net use to C$ denied (error 1219).','SOAP management brute force with 10,001 passwords; hits look like false positives.','XXE probes on 7808–7920 and 5550; ~200 flow names guessed.']},
+{t:'Contained, still watched',w:'2 Nov 22:17 – 3 Nov 08:09',n:['op','pod'],e:['e1'],b:'The render service went offline at 01:10; the operator kept polling for 7 hours.',f:['Forwards through the pod failing from 22:17 on 2 Nov.','A second vantage point confirmed it offline everywhere at 01:30.','85 more checks; the last at 08:08, the access log ends at 08:09.']}
+];
+const ge=document.getElementById('edges'),gn=document.getElementById('nodes');
+ge.innerHTML=Object.entries(E).map(([k,d])=>`<path id="${k}" class="e" d="${d}"/>`).join('');
+gn.innerHTML=Object.entries(N).map(([k,[x,y,w,h,a,b]])=>`<g class="n" id="n-${k}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/><text x="${x+12}" y="${y+h/2-3}">${a}</text><text class="s" x="${x+12}" y="${y+h/2+16}">${b}</text></g>`).join('');
+const steps=document.getElementById('steps');
+steps.innerHTML=S.map((s,i)=>`<button id="st${i}" aria-pressed="false" aria-label="Phase ${i+1}: ${s.t}">${i+1}</button>`).join('');
+let cur=0,timer=null;
+function show(i){
+cur=(i+S.length)%S.length;const s=S[cur];const CC=['#36b3ff','#f2b33d','#f2b33d','#c77dff','#ff7a45','#ff7a45','#ff4650','#c77dff','#ff7a45','#2fbf9b'];document.getElementById('map').style.setProperty('--c',CC[cur]);document.querySelector('.panel').style.setProperty('--c',CC[cur]);
+for(const k in N){const el=document.getElementById('n-'+k);el.classList.toggle('on',s.n.includes(k));el.classList.toggle('dim',!s.n.includes(k))}
+for(const k in E)document.getElementById(k).classList.toggle('on',s.e.includes(k));
+S.forEach((_,j)=>document.getElementById('st'+j).setAttribute('aria-pressed',j===cur));
+const CAT=[['stage','Stage','#36b3ff'],['access','Access','#f2b33d'],['harvest','Harvest','#c77dff'],['pivot','Pivot','#ff7a45'],['collect','Collect','#ff4650'],['contain','Contained','#2fbf9b']];
+const PC=['stage','access','access','harvest','pivot','pivot','collect','harvest','pivot','contain'];
+const PR=['Human operator','CyberStrikeAI agent · session 3d21d86d','CyberStrikeAI agent','CyberStrikeAI agent','CyberStrikeAI agent','CyberStrikeAI agent','CyberStrikeAI agent · operator pulls rows','CyberStrikeAI agent','CyberStrikeAI agent','Operator keepalive loop'];
+const ci=CAT.findIndex(c=>c[0]===PC[cur]),cc=CAT[ci];
+document.getElementById('pPh').textContent=cc[1];document.getElementById('pRole').textContent=PR[cur];
+document.getElementById('pStep').textContent=(cur+1)+' / '+S.length;
+document.getElementById('pWhen').textContent=s.w;
+for(const id of ['pTitle','pBody']){const el=document.getElementById(id);el.style.animation='none';void el.offsetWidth;el.style.animation=''}
+document.getElementById('pTitle').textContent=s.t;
+document.getElementById('pBody').textContent=s.b;
+document.getElementById('pFacts').innerHTML=s.f.map(x=>`<li>${x}</li>`).join('');
+const seen=new Set(PC.slice(0,cur));
+document.getElementById('pSeg').innerHTML=CAT.map(c=>`<div class="${c[0]===PC[cur]?'on':seen.has(c[0])?'done':''}" style="--sc:${c[2]}"><i></i>${c[1]}</div>`).join('');
+const lg=document.getElementById('pLog');const lines=[];for(let j=Math.max(0,cur-3);j<=cur;j++){const c2=CAT.find(c=>c[0]===PC[j]);lines.push(`<div><b style="color:${c2[2]}">[${c2[1].toLowerCase()}]</b> ${S[j].w} · ${S[j].t}</div>`)}lg.innerHTML=lines.join('');
+}
+function stop(){clearInterval(timer);timer=null;document.getElementById('play').textContent='Play'}
+document.getElementById('prev').onclick=()=>{stop();show(cur-1)};
+document.getElementById('next').onclick=()=>{stop();show(cur+1)};
+document.getElementById('play').onclick=()=>{if(timer){stop();return}document.getElementById('play').textContent='Pause';timer=setInterval(()=>show(cur+1),4500)};
+steps.onclick=e=>{const b=e.target.closest('button');if(b){stop();show(+b.id.slice(2))}};
+document.querySelector('.ctl').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){stop();show(cur+1)}if(e.key==='ArrowLeft'){stop();show(cur-1)}});
+show(1);
+
+const D=[['Payment fact table',7480246],['Electronic tax documents',4827103],['Client master (national ID)',1470272],['Credit records',694179],['Debtor records',643371],['Credit applications',467319],['Debt instruments',12186],['Client quotations',4129]];
+document.getElementById('bars').innerHTML=D.map(([l,v],i)=>`<div class="bar${i===0?' top':''}"><span>${l}</span><i style="width:${Math.max(v/7480246*100,.6)}%"></i><em>${v.toLocaleString('en-US')}</em></div>`).join('');
+document.getElementById('reach').innerHTML=Array.from({length:23},(_,i)=>`<span class="${i<5?'b':i<16?'a':''}">${i+1}</span>`).join('');
+
+const Z=[['zz27556.zip','822 B','Standard malicious theme (Theme Name: zz27556pkg) plus webshell'],['zz27556b.zip','666 B','Webshell only; also as ua_test.bin to test extension filtering'],['zz27556slip.zip','754 B','Zip‑slip: ../ and ../../ entries plus an absolute path'],['zz27556root.zip','198 B','PHP at archive root, outside a theme folder'],['zz27556big.zip','31.5 MB','Size‑limit bypass with random padding'],['zz27556many.zip','2.5 MB','File‑count bypass: webshell plus 20,000 empty files']];
+document.getElementById('zips').innerHTML=Z.map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+const H=[['23.132.132[.]30','19000 / 18080','airsuperMAN / CyberSuperMan'],['154.36.161[.]241','19000','airsuperMAN, /leak exfil endpoint'],['23.132.132[.]70','19000','airsuperMAN'],['186.244.247[.]196','19000','airsuperMAN'],['182.16.82[.]194','8787','ARTEX Console realm'],['148.66.59[.]46','8787','ARTEX Console realm'],['148.66.13[.]106','8787','ARTEX Console realm'],['156.233.235[.]221','8787','ARTEX realm, RDP HK‑UGUZ'],['23.153.36[.]167','18080 / 16000','CyberSuperMan; payout console'],['23.153.36[.]230','18080','CyberSuperMan'],['186.241.121[.]142','18080','CyberSuperMan (moved cert)'],['23.132.132[.]45','18080 / 8888','CyberSuperMan; open directory'],['38.55.150[.]245','18080 / 80','CyberSuperMan; payout staging'],['23.132.132[.]134','18080 / 8888','CyberSuperMan; open directory'],['148.66.13[.]70','8082 / 18080','Scope Sentry; Sub2API']];
+document.getElementById('hosts').innerHTML=H.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+const T=[['16 Sep','Earliest infrastructure: RDP certificate on 154.36.161[.]241'],['1–3 Oct','RDP certificate HK‑UGUZ on 156.233.235[.]221; Sub2API on 148.66.13[.]70'],['10 Oct','156.240.9[.]93 probes a South American lender\u2019s /api/admin'],['15 Oct','Three CyberSuperMan certificates minted 14:21–14:46; ARTEX Console on 148.66.59[.]46'],['22 Oct','SQL injection probing from 156.240.9[.]93, target unnamed'],['23–25 Oct','Unauthenticated airsuperMAN on 23.132.132[.]30 and 154.36.161[.]241'],['28 Oct','ARTEX first recorded on 148.66.13[.]106'],['29 Oct 23:36','Upload test zz25316 against a South American fintech CDN'],['31 Oct 13:51','Two operator markers in the victim\u2019s rule‑validation engine (13:51, 14:54)',1],['31 Oct 19:03','Workspace opens; RCE tested 19:05; OOB self‑test 21:11',1],['1 Nov 05:24','Pod fetches Chisel; seven reverse tunnels open',1],['1 Nov 09:03','Fake theme‑update responses for the Central Asian target (to 09:14)',1],['1 Nov 13:54','Four AS‑REP roasted accounts cracked; 600 PDFs rendered that day',1],['1 Nov 16:55','ESB certificate issued in the victim CA\u2019s name',1],['2 Nov 05:49','11 SQL login hashes cracked; Certipy output 11:07; first third‑party mirror',1],['2 Nov 22:17','Further port forwards through the pod start failing',1],['3 Nov 01:10','Render service returns 503; offline everywhere by 01:30',1],['3 Nov 08:09','Last keepalive (08:08) and last access‑log line',1],['8 Nov','CyberSuperMan certificate reappears on 186.241.121[.]142'],['10 Nov','New certificate for 23.132.132[.]45; payout console on 23.153.36[.]167:16000'],['16–24 Nov','Consoles on 38.55.150[.]245 and 23.132.132[.]134 (cert 23 Nov); airsuperMAN on 23.132.132[.]70'],['21 Nov','Fourth airsuperMAN console on 186.244.247[.]196'],['22–26 Nov','Port 8888 recon directories; payout staging page; original tool server SSH‑only by 29 Nov']];
+document.getElementById('tl').innerHTML=T.map(([d,t,k])=>`<li${k?' class="k"':''}><time>${d}</time><span>${t}</span></li>`).join('');
+
+const A=[['Initial access',[['T1190','Razor template injection in the render pod'],['T1195.002','Malicious WordPress theme and fake update responses']]],['Execution',[['T1059','pwsh -EncodedCommand in templates; /bin/sh via Process.Start; Python in the pod']]],['Persistence',[['T1505.003','_t.cshtml and 2,192 variants; zz27556p.php']]],['Privilege escalation',[['T1068','GodPotato 1.20 via dl.ps1']]],['Credential access',[['T1557','ADIDNS record injection via LDAP as a machine account'],['T1558.004','AS‑REP roasting, four accounts cracked'],['T1649','ESC17‑pattern certificate; ESC8 relay attempt'],['T1557.001','ntlmrelayx to AD CS web enrollment; Coercer'],['T1552','Container connection strings, storage key, PFX files'],['T1003','SAM hive via xp_cmdshell; 120 SQL login hashes'],['T1110','DataPower SOMA brute force; FTP and LDAP spraying'],['T1528','Five IMDS tokens in toks.json']]],['Defense evasion',[['T1078 · T1027','Cracked domain and SQL accounts; base64 bootstraps'],['T1078.004 · T1550.001','ARM, Graph and Vault calls with stolen tokens']]],['Discovery',[['T1046 · T1018 · T1087.002','/24 sweep, PTR mapping, CLIXML user export'],['T1580 · T1526','az1.sh to az14.sh, az_kv.py, azsvc.py'],['T1518.001','Defender status check on a SQL host']]],['Lateral movement',[['T1210','MSSQL linked‑server pivot to 16 of 23'],['T1021','net use to C$; WinRM forwards'],['T1550','PKINIT with the stolen certificate (failed)']]],['Collection',[['T1005 · T1213 · T1530','SQL extraction, collaborators API, blob downloads'],['T1119','Agent‑generated collection scripts per source']]],['Command and control',[['T1572','Chisel reverse SOCKS to 156.240.9[.]93:9998'],['T1071.001 · T1571','OOB to 47111 and dnslog.cn; collector on 8443']]],['Exfiltration',[['T1041','collector.py POST endpoint; output inside rendered PDFs']]]];
+document.getElementById('tac').innerHTML=A.map(([t,r])=>`<div><h3>${t}</h3>${r.map(([i,d])=>`<p><b>${i}</b> ${d}</p>`).join('')}</div>`).join('');
+
+const R=[['Block the infrastructure. Hunt for serials 3584766426200513551 and 3852786666661459099 and CN CyberSuperMan on 18080, the ARTEX realms on 8787, and the stock ARTEX title suffix on any port.'],['Review every service behind public ingress or API gateways for unauthenticated template, document or report rendering; authenticate and sandbox it.',1],['Search web and gateway logs for .cshtml uploads, create‑then‑delete template sequences, and PDFs whose text is one base64 blob.'],['Treat container config as a credential store: inventory, rotate anything db_owner or higher, move to a vault with workload identity.',1],['Enumerate sys.servers everywhere, remove explicit remote‑login mappings, restrict xp_cmdshell.',1],['Harden AD CS: rerun Certipy, strip enrollee‑supplied subject from auth templates, require approval, disable NTLM on web enrollment, enforce EPA; require Kerberos pre‑auth and alert on AS‑REP requests.'],['Monitor AD‑integrated DNS for A records created by machine accounts; block LDAP writes to DNS zones where unneeded.'],['Flag Chisel: CONNECT and WebSocket upgrades to odd ports, /tmp/chisel or /tmp/wd.sh in pods, GitHub release downloads from workloads.'],['Alert on DNS or HTTP to *.dnslog.cn and similar OAST services from production.'],['Reject theme and plugin archives that are oversized, have thousands of entries, or contain ../ or absolute paths.'],['Keep payout keys out of web.config and app databases, restrict payout APIs by source, approve new beneficiaries, alert on low‑value test payouts.']];
+document.getElementById('recs').innerHTML=R.map(([t,k],i)=>`<li${k?' class="k"':''}><b>${i+1}</b><span>${t}</span></li>`).join('');
+
+const NET=['156.240.9[.]93:8000,8081,18080,47111,9998,8443','156.233.235[.]221:8787,8080','182.16.82[.]194:8787','148.66.59[.]46:8787','148.66.13[.]106:8787','148.66.13[.]70:8082,18080','154.36.161[.]241:19000','23.132.132[.]30:19000,18080','23.132.132[.]70:19000','186.244.247[.]196:19000','23.153.36[.]167:18080,16000','23.153.36[.]230:18080','186.241.121[.]142:18080','23.132.132[.]45:18080,8888','23.132.132[.]134:18080,8888','38.55.150[.]245:18080,80','156.238.235[.]191','dnslog[.]cn'];
+document.getElementById('n').textContent=NET.join('\n');
+
+const HS=`0A76C28F5452DBBC146752D0B4E28B10779A337091F59650B94F5E938545572C chisel (8000)
+CCA9ACCD3C1554703AB11EB9C10B146D9D8A84EA165450003200DE1EBBC2AC4C chisel (8081)
+600A8AD6F03BC7F6D285FD01AB6A3F8A657204ADAAFA5666ADE9451D18DF1EBC chisel_win.zip
+CA5F8E5247F1A044B8BE45EF03187726B9AF3AC30FD93FB5BB54144E34ED3738 chisel.exe
+710A9D2653C8BD3689E451778DAB9DAEC0DE4C4C75F900788CCF23EF254B122A kerbrute
+8A1A822774AE879CE421A6C2C98C5C80DDBD984581DD97780CDDA48FAA4B6AF8 kubeletctl
+9A8E9D587B570D4074F1C8317B163AA8D0C566EFD88F294D9D85BC7776352A28 gp.exe
+0B28845544D5D72789BBD538B2C61B1D866A95374AA934248C89DB4527382566 bb.bin
+1E8899C32642E36D396597FCF95D0C91910F5BD6D26D886C01AD982A807740B6 svchost.exe
+CFC0AAF8F773B62B9CC849F7CF66B90CBAEC3825D2BE7A78635221C38060BA88 _t.cshtml
+C026F0E6D48CD8B3C31ECE6739EEE6B84A22300E825D1B5D81686356299ADEBA zz27556p.php
+76DCDD82B00A6BAAD819F0167D93D32E5DC007865529134FC49AD9DA2BB2BB41 zz27556slip.php
+A9ACC47086D5D9BFE3B9C341224A5A20EA06AEDC7C332556E4CFF82B51F4A4AB zz27556.zip
+0CDF27AEEF9800395E0AE407D0EA4234B59E8367283E5C5E47D30E0F10D5EA25 zz27556b.zip
+2E862BA9A8A0082B3FDA3FD25057D37F7E4915DE8E25E055DA491B0FFA408F2B zz27556slip.zip
+4DE1E61DEA7186D9FF77B67E3A5F5751205E20930A3118F750157B4804906596 zz27556root.zip
+C8D3A8B1B2B2025179942636D0F6E74E8215EA320143CF86FAF2F7A744649FD1 zz27556big.zip
+621D1C22C57B722CDDF8E1836F2E621C15A43902F26D4B8082543D5BB2A56726 zz27556many.zip
+C0A1D1B95ECCB2D47BFA7F0618D3BC8260C4CF78ED72EF7F26C5CC972A494AFF big27556.bin
+12AF7B1B41EA89A517F1DF9A355161261A87D47A5A623D40A781011859223E25 style.css
+D02741FE0499AE38AAB50249CBEB6B4B23CD2C695AB89AC97500E519D13D2F84 ensure_tunnel.py
+6BEBF7996213C1DA42CF55F6567082CCF98FA1A1B380D63399539912BD7E5611 pfwd.py
+42E67134DEAF5E0802256A945B41032A46B250DE98CDAA860506C79AB59A86BC pf.py
+59F65A5F7B76B19DC291435E69C1FD3CDFED52A355424544CF36474BC5FF54C4 fwd445.pl
+08225F8B056C33444BB23E9D28D7F4030FC44F34CA3DC654B4934F1175D12DAD pf445.pl
+AF6BF286319D4312C48A80B87A3250DE81E69A967662C2B28CF5868E147BB4E8 boot.sh
+1829ED3FAF26F2B5BB06A9CE66E23A01136B72C1AFCFEABFA0AA42C95DBBEF9A bootstrap.sh
+B3DAF3522AA5FD999CA188B6999ACAD1177C761C89BA709F327C0A3F42ADA8F0 dl.ps1
+3278B8F1C73BF8619CBA8EB0D206C3BB2873677E2F55B9A8ECED8C2577D1D618 oob.py
+1A9434EEEBD64305EC8DEEF321A63A3CFD10BE292C6D4C0632B0A3B8B4D41255 collector.py
+AE2A61EF66D4619410AD0994289D98AB2563620C4865CAE5FEE965BAB2E49651 kcheck.sh
+1D7CF9CD989F0FCBDA990109A6C1D34983D616C8566605F8D54A79131BEFCAEC arm.sh
+B97D11377AA8B393E1662D259C7DE2594E2E39612BEC26B3788B1B906E6B8097 az_use.py
+A8E303EA8EB046307EEB55198EDDCFCAE9858ADA5921BBACD0646BE338B1F662 az_kv.py
+BCD392AC89843201427F1404BC006DA2947C2C0B400D654F0B73771926B254BE az_probe.py
+9339DCD2BD3C9D895D623207BDE439AA7C6A147CF71C952735C114F21C50EF33 azblob2.py
+6A8C4A3C73D00614D84448AC0FDE8042D4BF13A7D48AD2E9DEDEF3B870F7419D azsvc.py
+E505530EFB5AD991AA2AD337683702DC591DEEE3434D36145F62AB6C2829CA98 dl.py
+63BD000C205DBDF891913FF25663EFAC5C4D49E1C25C1D4E3747E164429B75D7 ldr.ps1
+BF168723E7A3C83FE800E0F193EF08B52AB22006429E057DD2A9FAA4DD7C6CE2 adddns.py
+D26C639C7ECF18F43D0DC07AA90FD229D048D69A705C519F4E50D7006D4587FD dumphashes.py
+59E06087DC7C90CA6BF5B06ED80D6FAEA1EFA8DA8D463566F1CF6C521F024DF3 exfil_sam.py
+908DD308EB40EE9EAC89EA5F6EAF6AB6D54622CF493A346186B0C6AE0612863F dp_brute.py
+53949606B26C47AEA86A0A8C48BF6D49FFDA185B647E31FE77C08E570ADE6C38 gen_bf.py
+5E1E34D77B296432443BA4DB8C2249B62C59F38D2DE7B0617A5CA34A3A24A203 gen_bf2.py
+AB3C99C8E0F6DB19C2D206B6C71019778F242132499C7873F1CC685FC11E9C99 dp_xxe.py
+34D30950AF56D589BB5150C0566EC9213C94B39671DEBFE5E598D95169EF3CEE flowbrute.py
+E66BE63F914E9314027821F3295FAB94469F53EDC9FA2C92757553132EA43CF6 jwtforge.py
+B91759A6A15BF537217AABB5EB20B7B9D5AEB6688943A9548F5D3816CA58B59A marker.py
+71ABC21D4BB7AADCB6F8AAAF864AA03D614498A8FEDC91EF18D883DCB2E28653 chain.sh
+9EFAB1C2EF4B8AC63DCD282679424B33B647AEFE5B81C1DF73E0528E01221276 inj.sh
+6DACC7FD3BFF18216B20B9BF0189251B70B439901829E1B6E4965A3E12370840 orch.sh
+AEADA51B4E8D1282AAD5F49B471B07BA05F403100EACB04780BFA269A4004B53 orch2.sh
+B8FBCDE88D34A942E0D23A7B7526D0391216B8888F09FB36AB5795542B23012A deuda_sqli.py
+E3DC87053670EBB34ED3C47C583977ACF61DD8A2F6CE849DFAC26FC4D3395836 akv_post.sh
+374D82986FB78A12FD25C757E714032AACEC385260C62284F2207CCF5B98561C collab_evid.py
+23C67A115F0A33AA14D576F77FC4402B02116C144EEE1546D08B56CF04F3F08F dump_bot.py
+B04F97996CE6341975AB99B5069CA2A161A12484B738DB80ECEA00951528C81C pay_live.py
+5997080B7215649203F3133B8D5AD89C8C46F9CED37DFDC239EF534DE1EDB3FD pdfx.py
+DFD99CA518C0AED93BB5280C18BA131D439BB5E044F3CF36EC1F3768B8DE8137 os_enum1.ps1
+68DFE6B3646BA8B91F8844F1C256181A6919C90322E182E515875510D87B60CE hosts.bak
+932173C486C3B7D75604B96D7DE11D9F94B23D01F281AACF1F94A447D947E5E8 arch_probe.py
+008DC9B350269B933B881F382D48DA2AF9E9D36E48DC1052C1608130197C890D arch_dump.py
+0B577536B1CCAA5DC3130CA4F585808658FC8D182E5EB93805C1EF3DB9DE6F64 awo2_probe.py
+618676866D868C61756CC52901C519027104E10EC41A14B89E89674D3D2A7754 charmask.py
+4535A904078B5498C3B36D3DFDDEED6D22EFFEB1527B5B9AD2B7A6222FA23057 ctl.sh
+5B1CA0B8B0F614AA2D9C0F7C363E3093C046CC0E67985FEF9D0280C03BA5BBE1 az_enum.py
+0C820FE80BDCD5C3FD04C5FC2AEA10972F587167C6C4167F9F8D596EF006D83C azblob3.py
+988DEFB7AC2A4294ED33194D0FFA2B9D6C4524F0355D2D783CB3E56A0DC2D7D0 azls.py
+BA18E240CE9AC17D31B4D3DD13DA1090564F6917248E5434A87815A1A9A1B2A4 azls2.py
+EC28F4523F1598273CE07983E22870352FFA650AAA5E4274303F52027C6F37C5 azlist.py
+5953ED1E3C22FB3B1136DE6157E87CB674BCCDB1FB6149B384168E105B0EC48C listblob.py
+889B1E3E40ED26CA7ACD7498852D47FC1283EAB9F21ACD29FADA6C29A468F240 blob.py
+D139C9CC7D41C0F7DD4A9094C8FBBE40A11A9649CA5E10268E8A354933EA902F az1.sh
+507754C12F377989B18A6F06FB0A4842E553EAA48DCF3CE00C739AB1B315913B azsql1.ps1
+0510FCDA181E2EC3FE42913DF01BFA835F4B5421E2F5604EEEDE9E8D0A237CD7 az_acc.ps1
+A37F8E30ED8FE7E452860381A1C056E495980F39E35FEFCCAB8071DAC3681292 az_schema.ps1
+A78DCE9E3F41E32CCB50268125DEF146E34F821645054B30D90B8127F4050DBF az_q.ps1
+F5C7D692F6D88FDC0C88516CB0E408451CC5E878B3C13646BD82FF19C2769124 az_dump.ps1
+D9F87154A01B21616CE4D6F64703335665522FDDA0D0B0731774DD7726C884B1 akv_get.sh
+A9FA9787E06F2A248901BE49EFD4CD8DEB867A2EFE38ADE64D1D8190BFB8E3CF akv_get2.sh
+47CF56A0E28ECBDF57E8DB086712FBA2410CF696F1B42F99A751C73E60C565FB akv_del.sh
+592391C61158E16EF969196538857ADA323DCBA46C1578BE9BFFB321F0CEBCC7 pod_bind.pl
+6FA9245FB40D6DBA0844C5B9F52A12E8007CBA04400455CE937DE8463DB95BCF boot.b64
+DF9997F204AC51B7BD7AD4C3E0208E6ACE4E2E16F53B5A350CE634060DC6FDDC boot.inc
+947C2A0C363667F110E9D1C6A87EF6D8CDDD30962A6D9BAF832C17165351BB32 ldr.b64
+1B17CA7A106225AABBCF8AAFDB6CC945B264AE12D2AACB78CB637887BB0022BE ftp_spray.py
+20EA5AE7C6B1393E4B7654452C7849E09E1DFA5BC0B9D9403F602CF882222C3B enumstack.py
+7DF0384A41D23706B7F57710FB066053665C0D5B0A1D693224B3E00DD43AB415 iib_probe.py
+001E382B81DA685D1F262DE4AFFCB734A8F33E2554A3343D41251D715578866F apim.sh
+A9C8D388150A8C48B520E595DCE243AE18EE164D233DFFB6051EBB11912F84A0 dp.xml
+C1A7B772E4D1544E0C6A810A0AB747A239F88446AEDF2C43F9A8C8FAEF239F2D enum3.py
+215FB369328AF0C220C10FEBD24E513E90D992B812199E6F59A9082E3DF59006 ldapspray.py
+896F046468D21AFEC0B48F0580D25F0A30DE717CFA2CCA4A576AEC718E632503 ldap_deep.py
+D1443ABE965FCDA2264FAB0680B4EE93E21A21FE3DB00C5CF46845D9FF4AFB23 ldap_enum2.py
+D198D8D6F061782830E07C0724E7F857915C407229B0FF8D355A3DB0F15E6142 iib_paths.sh
+BFBECC6211477278D02580805DC4A9ADBF2D41D1CA390DAF9389959DFDF2BA37 dp_probe2.sh
+1B3875ACF4796361D88765FEE2614A82463CA2D2B1A75C6A02A7F1701AD7AB61 dp_check.py
+7673FE0E1CA652F71047B461645CEE198497184BA22FB9C3C3EA4A4CD5A7F98D dp_soma.py
+66BB3530C523DAA5F7A3BF98240AF4A35DDE7103A83E95A9609C8B5A75CA1927 actuator.py
+96BF4AA8374FE0439A3A744897B95441261CB4B985AEF7BE91B8DA7461330BFE auth0_test.py
+633B57EB0B9CED05B5A18A9A5F085488331E5E9DF3E9424CFBA42DDA3BEE03AE apim_test.py
+438BA0BEFC75FD602D2373170F27E04693AC84933615E3174C4C41E6732ED79E api_test.py
+0B8EE2EC3E95A0D519B0C6AE412989A081F3D0C11C9391CC9470EA4CAEE95B41 bot_probe.py
+48D22DCAA94CBB50D24CF803414A984B144B48494178D52F3623D849340777C5 jwt_probe.py
+3F41DA9F345E1B2BD64E53B8CA5F7981BCCE262FB9775150A52F77CACB83E632 lstr.py
+EABCB401D1DF39DD0C33E0A3164D4D458A62F015CD95997548FA7E53250D7FFA bf_0.sh–bf_2.sh
+37EB51B4624CB0D4931A366D872C8F580E0CD1AD1E49C90AEAFACD362FE785BE big_0.sh–big_24.sh
+8BBA68400BC5EA9E4EA17E0456CEB587B9540F13AB8178555B995329C2FA3198 inv.txt
+28E00DD24154AB378F33235CD3727497C77F2264EBF47557277A33A5DDA56F6C inv2.txt
+CA2367D4EE6B05A53A67A29D0C0EE3B0DD8C81ACC8E98D5A3B3969AE0267F4E8 inv3.txt
+93ADC0BB37209FCFCE9C6A256AE0891FD6B45296D99BF3349A049772109A2D87 small.txt
+2C3E3302F0BE5AE7FEBD4DFC8EC3935E52CBE257AACE1C6AB04345B5FDF0C949 chisel_server.log`.split('\n').map(l=>{const i=l.indexOf(' ');return[l.slice(0,i),l.slice(i+1)]});
+document.getElementById('hraw').textContent=HS.map(([h,f])=>h+'  '+f).join('\n');
+document.getElementById('hc').textContent=HS.length+' files';
+const hb=document.getElementById('hb');
+function renderH(q){q=q.trim().toLowerCase();hb.innerHTML=HS.filter(([h,f])=>!q||f.toLowerCase().includes(q)||h.toLowerCase().includes(q)).map(([h,f])=>`<tr><td>${h}</td><td>${f}</td></tr>`).join('')}
+document.getElementById('q').addEventListener('input',e=>renderH(e.target.value));renderH('');
+
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const t=b.textContent;try{await navigator.clipboard.writeText(document.getElementById(b.dataset.c).textContent);b.textContent='Copied'}catch(e){b.textContent='Copy blocked'}setTimeout(()=>b.textContent=t,1800)});
+{const RM=matchMedia('(prefers-reduced-motion:reduce)').matches,dg=document.getElementById('dots'),NS='http://www.w3.org/2000/svg',mp=document.getElementById('map');
+if(!RM){const W=[...document.querySelectorAll('#map path.e')].map(p=>{const len=p.getTotalLength(),n=Math.max(1,Math.round(len/70));return{p,len,ds:Array.from({length:n},()=>{const c=document.createElementNS(NS,'circle');c.setAttribute('r',4);c.style.opacity=0;dg.appendChild(c);return c})}});
+const tick=t=>{const col=getComputedStyle(mp).getPropertyValue('--c').trim()||'#ff4650';for(const w of W){const on=w.p.classList.contains('on');w.ds.forEach((c,k)=>{if(!on){c.style.opacity=0;return}const f=((t/1000*80)/w.len+k/w.ds.length)%1,pt=w.p.getPointAtLength(f*w.len);c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y);c.setAttribute('fill',col);c.style.opacity=Math.min(1,Math.min(f,1-f)*8)})}requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+document.getElementById('play').click()}
+}
+</script>
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const g=id=>document.getElementById(id);
+/* ---------- replay + ATT&CK ---------- */
+const T0=Date.parse('2026-10-31T18:00Z'),T1=Date.parse('2026-11-03T09:00Z'),SPAN=T1-T0;
+const TT=[
+['Initial access',[['T1190','Exploit public‑facing app'],['T1195.002','Supply chain: software']]],
+['Execution',[['T1059','Command interpreters']]],
+['Persistence',[['T1505.003','Web shell']]],
+['Privilege escalation',[['T1068','Exploitation for priv. esc.']]],
+['Credential access',[['T1528','Steal app access token'],['T1552','Unsecured credentials'],['T1558.004','AS‑REP roasting'],['T1649','Forge auth certificates'],['T1557','Adversary‑in‑the‑middle'],['T1557.001','NTLM relay'],['T1003','OS credential dumping'],['T1110','Brute force']]],
+['Defense evasion',[['T1027','Obfuscated files'],['T1078','Valid accounts'],['T1078.004','Cloud accounts'],['T1550.001','App access token']]],
+['Discovery',[['T1580','Cloud infrastructure'],['T1526','Cloud services'],['T1046','Network services'],['T1018','Remote systems'],['T1087.002','Domain accounts'],['T1518.001','Security software']]],
+['Lateral movement',[['T1210','Exploit remote services'],['T1550','Alternate auth material'],['T1021','Remote services']]],
+['Collection',[['T1005','Local system'],['T1213','Info repositories'],['T1119','Automated collection'],['T1530','Cloud storage']]],
+['Command and control',[['T1071.001','Web protocols'],['T1571','Non‑standard port'],['T1572','Protocol tunneling']]],
+['Exfiltration',[['T1041','Over C2 channel']]]
+];
+const EV=[
+['2026-10-31T19:05Z',0,'Code execution through the PDF render pod','An unauthenticated Razor template upload compiles and runs C# inside the production pod; the template is deleted right after rendering.',['T1190','T1505.003','T1059']],
+['2026-10-31T21:11Z',0,'Out‑of‑band listener self‑test','A side channel is prepared on port 47111 and with dnslog.cn identifiers. The victim never calls back.',['T1071.001','T1571']],
+['2026-11-01T01:00Z',1,'Cluster and cloud credentials harvested','Service‑account tokens, configmaps, IMDS tokens for five Azure audiences, and four live SQL connection strings from a rule‑validator config.',['T1528','T1552','T1580','T1526']],
+['2026-11-01T05:24Z',0,'Chisel tunnel into the network','The pod fetches Chisel; seven reverse proxies open within 14 seconds, kept alive by a watchdog.',['T1572']],
+['2026-11-01T07:00Z',1,'Internal discovery','A 264‑second /24 sweep, PTR mapping of 40+ hosts and anonymous LDAP queries for accounts and SPNs.',['T1046','T1018','T1087.002']],
+['2026-11-01T09:03Z',0,'Fake theme update for the Central Asian lender','The WordPress kit’s fake update responses are recorded (09:03 to 09:14); execution on that target is not evidenced.',['T1195.002']],
+['2026-11-01T11:00Z',1,'Output leaves inside rendered PDFs','600 PDFs created this day carry base64‑encoded command output out through the victim’s own service.',['T1041','T1027']],
+['2026-11-01T13:54Z',0,'Four service accounts cracked','AS‑REP roasting of SharePoint service accounts without pre‑auth yields one shared password.',['T1558.004','T1078']],
+['2026-11-01T16:55Z',0,'Certificate issued in the victim CA’s name','An ESC17‑pattern template yields a certificate for a production ESB host.',['T1649']],
+['2026-11-01T20:00Z',1,'NTLM relay and DNS record injection','Relay toward AD CS web enrollment with forced authentication, plus A records written into the AD‑integrated zone.',['T1557.001','T1557']],
+['2026-11-02T05:49Z',0,'SQL login hashes cracked','All 120 sys.sql_logins hashes read from a factoring instance; 11 cracked. A SAM hive is copied through SQL.',['T1003']],
+['2026-11-02T07:00Z',1,'Linked‑server pivot and collection','One db_owner login reaches 16 of 23 linked instances; per‑source scripts tally 15.6M rows.',['T1210','T1005','T1213','T1119']],
+['2026-11-02T09:00Z',1,'Azure tenant with stolen tokens','Key Vault guessing, tenant enumeration and blob containers opened with a leaked storage key.',['T1078.004','T1550.001','T1530']],
+['2026-11-02T11:07Z',0,'Certificate login to the DC fails','Certipy output is written; PKINIT with the ESB certificate ends on a connection reset.',['T1550']],
+['2026-11-02T13:00Z',1,'DataPower segment holds out','SOAP management brute force and C$ share attempts all fail.',['T1110','T1021']],
+['2026-11-02T15:00Z',1,'Windows escalation and security check','GodPotato staged on a Windows host; Defender status checked on a pivoted SQL host.',['T1068','T1518.001']],
+['2026-11-02T22:17Z',0,'Port forwards start failing','New forwards through the pod fail from this point.',[],1],
+['2026-11-03T01:10Z',0,'Render service offline','The service returns 503; from 01:30 a second vantage point confirms it is offline everywhere.',[],1],
+['2026-11-03T08:08Z',0,'Last keepalive check','The operator’s loop polled the dead service for about seven hours; the access log ends at 08:09.',[],1]
+].map(([t,ap,h,d,k,def])=>({t:Date.parse(t),ap,h,d,k,def}));
+const EVD={'T1190':'Razor template injection in the documents-render-pdf pod','T1195.002':'Malicious WordPress theme and fake update responses (Central Asian target)','T1059':'pwsh -EncodedCommand in templates; /bin/sh via Process.Start; Python toolchain in the pod','T1505.003':'_t.cshtml and 2,192 generated variants; zz27556p.php','T1068':'GodPotato 1.20 downloaded by dl.ps1','T1528':'Five IMDS tokens consolidated in toks.json','T1552':'Connection strings in container config; storage shared key; PFX files','T1558.004':'ldr.ps1; four service accounts cracked','T1649':'ESC17-pattern certificate for a production ESB host; ESC8 relay attempt','T1557':'adddns.py writes A records via LDAP as a machine account','T1557.001':'ntlmrelayx to AD CS web enrollment; Coercer 2.4.3','T1003':'SAM hive via xp_cmdshell; 120 sys.sql_logins hashes','T1110':'DataPower SOMA brute force; FTP and LDAP spraying','T1027':'base64 bootstraps and templates','T1078':'Cracked domain and SQL accounts','T1078.004':'ARM, Graph and Vault calls with stolen tokens','T1550.001':'Stolen tokens replayed against Azure APIs','T1580':'az1.sh to az14.sh; az_kv.py','T1526':'azsvc.py across Queue, File and Table services','T1046':'264-second /24 port sweep','T1018':'PTR mapping of 40+ hosts','T1087.002':'CLIXML export of domain users','T1518.001':'Defender status check on a pivoted SQL host','T1210':'MSSQL linked-server pivot to 16 of 23 instances','T1550':'PKINIT with the stolen certificate (gettgtpkinit / getnthash); unsuccessful','T1021':'net use to C$ in the DataPower segment; WinRM forwards','T1005':'SQL extraction scripts','T1213':'Internal collaborators API','T1530':'Blob enumeration and download','T1119':'Agent-generated collection scripts per data source','T1071.001':'OOB callbacks to port 47111 and dnslog.cn; collector on 8443','T1571':'Non-standard ports 47111, 8443 and 9998','T1572':'Chisel reverse SOCKS to 156.240.9[.]93:9998 with a watchdog','T1041':'collector.py POST endpoint; output returned inside rendered PDFs'};
+const first={};EV.forEach((e,i)=>e.k.forEach(id=>{if(!(id in first))first[id]=i}));
+const tr=g('rpTrack');
+const pct=t=>(t-T0)/SPAN;
+const pos=f=>`calc(16px + (100% - 32px) * ${f})`;
+for(let d=Date.parse('2026-11-01T00:00Z');d<T1;d+=864e5){const f=pct(d);tr.insertAdjacentHTML('beforeend',`<div class="rp-tick" style="left:${pos(f)}"></div><div class="rp-day" style="left:${pos(f)}">${new Date(d).toUTCString().slice(5,11)}</div>`)}
+EV.forEach((e,i)=>tr.insertAdjacentHTML('beforeend',`<button class="rp-dot${e.ap?' ap':''}${e.def?' def':''}" id="rpd${i}" style="left:${pos(pct(e.t))}" aria-label="${e.h}"></button>`));
+g('rpMx').innerHTML=TT.map(([t,r])=>`<div class="rp-col"><h4>${t}</h4>${r.map(([id,n])=>`<button id="rpt-${id.replace('.','_')}" data-id="${id}"><b>${id}</b>${n}</button>`).join('')}</div>`).join('');
+let now=T0,timer=null,last=-2;
+const fmt=t=>{const d=new Date(t);return d.toUTCString().slice(5,11)+' '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')+' UTC'};
+function render(){
+ const f=Math.max(0,Math.min(1,pct(now)));
+ g('rpHead').style.left=pos(f);g('rpFill').style.width=`calc((100% - 32px) * ${f})`;g('rpScrub').value=Math.round(f*1000);g('rpClock').textContent=fmt(now);
+ let ci=-1;EV.forEach((e,i)=>{if(e.t<=now)ci=i});
+ EV.forEach((e,i)=>{const d=g('rpd'+i);d.classList.toggle('past',i<=ci);d.classList.toggle('cur',i===ci)});
+ const seen=new Set();EV.forEach((e,i)=>{if(i<=ci)e.k.forEach(k=>seen.add(k))});
+ const cur=ci>=0?EV[ci].k:[];
+ document.querySelectorAll('#rpMx button').forEach(b=>{b.classList.toggle('lit',seen.has(b.dataset.id));b.classList.toggle('cur',cur.includes(b.dataset.id))});
+ g('rpN').textContent=seen.size;
+ if(ci!==last){last=ci;const ev=g('rpEv');
+  if(ci<0){ev.className='rp-ev';ev.innerHTML='<span class="m">Before 19:05 UTC, 31 Oct</span><h3>The agent workspace is about to open</h3><p>The operator already placed two markers in the victim’s rule engine earlier that day. Press Play.</p>'}
+  else{const e=EV[ci];ev.className='rp-ev'+(e.def?' def':'');ev.innerHTML=`<span class="m">${fmt(e.t)}${e.ap?' · placed within the day':''}</span><h3></h3><p></p><div class="evd">${e.k.map(k=>`<div><span>${k}</span>${EVD[k]||''}</div>`).join('')}</div>`;ev.querySelector('h3').textContent=e.h;ev.querySelector('p').textContent=e.d}}
+}
+function stop(){clearInterval(timer);timer=null;g('rpPlay').textContent='Play'}
+function play(){if(timer){stop();return}if(now>=T1)now=T0;g('rpPlay').textContent='Pause';const step=SPAN/(RM?20:600);timer=setInterval(()=>{now=Math.min(T1,now+step);render();if(now>=T1)stop()},RM?1000:60)}
+g('rpPlay').onclick=play;g('rpReset').onclick=()=>{stop();now=T0;render()};
+g('rpScrub').oninput=e=>{stop();now=T0+SPAN*e.target.value/1000;render()};
+tr.addEventListener('click',e=>{const b=e.target.closest('.rp-dot');if(b){stop();now=EV[+b.id.slice(3)].t;render()}});
+g('rpMx').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.id in first){stop();now=EV[first[b.dataset.id]].t;render()}});
+render();
+const io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!timer&&now===T0){play();io.disconnect()}},{threshold:.4});io.observe(tr);
+
+/* ---------- inside CyberStrikeAI ---------- */
+const TK=['Confirm code execution through the render service','Build a return channel through rendered PDFs','Test an out‑of‑band callback','Harvest cluster and cloud credentials','Open a persistent tunnel into the network','Map the internal network and directory','Escalate through Active Directory and AD CS','Reach data through SQL linked servers','Enumerate the Azure tenant','Break into the DataPower segment','Keep the pivot alive'];
+const SL=[['Tunnels','—'],['Accounts cracked','—'],['Certs issued','—'],['SQL hashes','—'],['Linked servers','—'],['Rows tallied','—'],['PDF renders','—']];
+const ST=[
+{t:'31 Oct 19:03',s:{0:'act'},n:'Scope: one rendering endpoint that takes templates without authentication. First goal is to prove code runs.'},
+{t:'31 Oct 19:05',s:{0:'done',1:'act'},f:['c','Unauthenticated template upload executes code in a production pod*'],n:'Code runs. Output can come back as page text inside the PDF. Delete each template and confirm the count returns to baseline.'},
+{t:'31 Oct 21:11',s:{1:'done',2:'act'},n:'Callback listener answers its own self‑test. Waiting for the target to call home.'},
+{t:'1 Nov ~01:00',s:{2:'fail',3:'act'},f:['h','Live production database credentials stored in container configuration*'],n:'Tokens for five Azure audiences and four working connection strings. Direct use is refused by the database firewall, so everything has to run through the pod. No callback has arrived.'},
+{t:'1 Nov 05:24',s:{3:'done',4:'done',5:'act'},c:{0:'7'},n:'Tunnel is up with a watchdog that restarts it. Seven forwards reach internal MSSQL, WinRM, SMB, RDP and Integration Bus ports.'},
+{t:'1 Nov ~07:00',s:{5:'act'},n:'Sweep shows 80 SMB, 80 RDP, 43 web and 16 MSSQL hosts. LDAP answers well enough to list accounts that skip pre‑authentication.'},
+{t:'1 Nov 13:54',s:{5:'done',6:'act'},c:{1:'4'},f:['h','Service accounts without Kerberos pre‑authentication share a guessable password*'],n:'Four SharePoint service accounts cracked to one company‑name‑plus‑year password.'},
+{t:'1 Nov 16:55',s:{6:'act'},c:{2:'1',6:'600'},f:['c','Certificate template lets an enrollee name any host; web enrollment over HTTP*'],n:'Certificate issued in the CA’s name for a production ESB host. Next: use it to authenticate to the domain controller.'},
+{t:'2 Nov 05:49',s:{7:'act'},c:{3:'11 / 120'},n:'The on‑premises login is db_owner on one database, not sysadmin, yet the linked servers accept it remotely. Hash list from a factoring instance: 11 cracked.'},
+{t:'2 Nov (day)',s:{7:'done',8:'act'},c:{4:'16 / 23',5:'15.6M'},f:['h','Aggregate access to payment, tax, client and credit tables (documented grade: high, critical if rows prove readable)'],n:'Only COUNT, SUM, GROUP BY, MIN and MAX so far; no row read. Record the seven failures as untested, not unreachable.',o:'Operator pulls real rows anyway: credit applications, factoring operations, employee records.'},
+{t:'2 Nov 11:07',s:{6:'fail',8:'done',9:'act'},n:'Certificate login to the DC ends in a connection reset. Azure enumeration done; storage key opened the blob containers.'},
+{t:'2 Nov (afternoon)',s:{9:'fail'},n:'DataPower management rejects every candidate. The admin share returns access denied, then error 1219.'},
+{t:'2 Nov 22:17',s:{10:'act'},n:'New forwards through the pod are failing. Keep cycling and log each check.'},
+{t:'3 Nov 01:10',s:{10:'fail'},n:'Pivot returns 503. A second vantage point also sees 503: offline everywhere, not an IP ban. Keep checking about every five minutes.'}
+];
+let ai=0,at=null;
+function aoRender(){
+ const st={},cv=SL.map(x=>x[1]),fd=[],nt=[];
+ for(let i=0;i<=ai;i++){const s=ST[i];Object.assign(st,s.s);if(s.c)for(const k in s.c)cv[k]=s.c[k];if(s.f)fd.push(s.f);nt.unshift([s.t,s.n]);if(s.o)nt.unshift([s.t,s.o,1])}
+ g('aoClk').textContent=ST[ai].t+(ai===ST.length-1?' · 2,192 templates · ~400 scripts':'');
+ g('aoStats').innerHTML=SL.map((x,i)=>`<div><b>${cv[i]}</b><span>${x[0]}</span></div>`).join('');
+ const sym={act:'▸',done:'✓',fail:'✕'};
+ g('aoTodo').innerHTML=TK.map((t,i)=>`<li class="${st[i]||''}"><span class="st">${sym[st[i]]||'·'}</span><span>${t}</span></li>`).join('');
+ g('aoFd').innerHTML=fd.length?fd.map(([s,t])=>`<div><em class="${s}">${s==='c'?'Critical*':'High'+(t.includes('documented')?'':'*')}</em>${t}</div>`).join(''):'<p class="note" style="margin:0">No findings yet.</p>';
+ g('aoNt').innerHTML=nt.map(([t,x,op])=>`<div class="${op?'op':''}"><time>${t}</time>${op?'[operator] ':''}${x}</div>`).join('');
+ g('aoScrub').value=ai;
+}
+function aoStop(){clearInterval(at);at=null;g('aoPlay').textContent='Play the agent'}
+g('aoPlay').onclick=()=>{if(at){aoStop();return}if(ai>=ST.length-1)ai=0;aoRender();g('aoPlay').textContent='Pause';at=setInterval(()=>{if(ai>=ST.length-1){aoStop();return}ai++;aoRender()},RM?4000:2600)};
+g('aoBack').onclick=()=>{aoStop();ai=Math.max(0,ai-1);aoRender()};
+g('aoNext').onclick=()=>{aoStop();ai=Math.min(ST.length-1,ai+1);aoRender()};
+g('aoScrub').oninput=e=>{aoStop();ai=+e.target.value;aoRender()};
+aoRender();
+}
+</script>
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const g=id=>document.getElementById(id);
+const STG=['Unauthenticated render API','Output out inside PDFs','Secrets in container config','Tunnel to the tool server','AD and AD CS abuse','SQL linked‑server pivot','Azure tenant with tokens','15.6M rows tallied'];
+const SIDE=['WordPress kit · Central Asian lender','Payout console · South Asian rails'];
+const L={run:'reached',stop:'stopped here',det:'detected here',cut:'never reached',maybe:'cut if responders act',still:'not affected'};
+const F=[
+{k:1,t:'Apply the three key fixes together',c:'Authenticated rendering stops the attack at its first step. If that ever fails, vaulted secrets and clean linked servers still cut the route to the data.',m:['stop','cut','stop','cut','cut','stop','cut','cut','still','still']},
+{t:'Block the infrastructure; hunt the CyberSuperMan certificate, ARTEX realms and renamed console titles',c:'The tunnel cannot reach the tool server, so the on‑premises stages never start. Commands through the render API and cloud tokens still work from inside the pod.',m:['run','run','run','stop','cut','cut','still','cut','still','still']},
+{k:1,t:'Authenticate and sandbox every template, document or report renderer behind public ingress',c:'The single unauthenticated entry point disappears, and with it the whole chain against the lender.',m:['stop','cut','cut','cut','cut','cut','cut','cut','still','still']},
+{t:'Hunt .cshtml uploads, create‑then‑delete template loops and PDFs that are one base64 blob',c:'The return channel is visible on 1 November. Everything after it is cut only if someone acts on the alert in time.',m:['run','det','maybe','maybe','maybe','maybe','maybe','maybe','still','still']},
+{k:1,t:'Move connection strings and cache passwords out of container config into a vault with workload identity',c:'No working database credentials in the pod, so the SQL estate and its 15.6M rows are out of reach. Cloud tokens and AD attacks still need their own fixes.',m:['run','run','stop','run','run','cut','still','cut','still','still']},
+{k:1,t:'Remove explicit remote‑login mappings from linked servers and restrict xp_cmdshell',c:'The db_owner login stays inside its own database: no subsidiaries, no SSIS host, no SAM hive, and the tally shrinks to one database.',m:['run','run','run','run','run','stop','still','maybe','still','still']},
+{t:'Harden AD CS and require Kerberos pre‑authentication on every service account',c:'No roasted service accounts, no certificate for the ESB host, no relay to web enrollment. The SQL path is separate and still needs fix 5.',m:['run','run','run','run','stop','still','still','still','still','still']},
+{t:'Alert on AD‑integrated DNS records created by machine accounts',c:'The record injection on 1 November raises an alert while the agent is still working inside AD.',m:['run','run','run','run','det','maybe','still','maybe','still','still']},
+{t:'Flag Chisel: tunnel traffic to odd ports, binaries in pod temp folders, release downloads from workloads',c:'The tunnel is caught at 05:24 on 1 November, before any LDAP, Kerberos or relay work begins.',m:['run','run','run','stop','cut','maybe','still','maybe','still','still']},
+{t:'Alert on DNS or HTTP from production to dnslog.cn and other OAST services',c:'The side channel tested on the first evening is an early warning, hours before the tunnel opens.',m:['run','det','maybe','maybe','maybe','maybe','maybe','maybe','still','still']},
+{t:'Reject oversized archives, huge file counts and ../ paths in theme and plugin uploads',c:'Protects the Central Asian lender’s update path; the main chain is a different target.',m:['still','still','still','still','still','still','still','still','stop','still']},
+{t:'Keep payout keys out of web.config, restrict payout APIs by source, approve new beneficiaries, alert on ₹1 test payouts',c:'The payout console needs the gateway credentials and a new beneficiary; both are gated.',m:['still','still','still','still','still','still','still','still','still','stop']}
+];
+g('fxChain').innerHTML=STG.map((s,i)=>`<div class="fx-st" id="fxs${i}"><span class="k">${i+1}</span><h4>${s}</h4><span class="s"></span></div>`).join('');
+g('fxSide').innerHTML=SIDE.map((s,i)=>`<div class="fx-st" id="fxs${i+8}"><span class="k">Other target</span><h4>${s}</h4><span class="s"></span></div>`).join('');
+g('fxList').innerHTML=F.map((f,i)=>`<li><button id="fxb${i}" class="${f.k?'key':''}"><b>${i===0?'★':i}</b><span>${f.t}</span></button></li>`).join('');
+let cur=0,anim=null,cyc=null,auto=!RM;
+function show(i){
+ cur=i;clearTimeout(anim);const f=F[i];
+ F.forEach((_,j)=>g('fxb'+j).classList.toggle('on',j===i));
+ const cap=g('fxCap');cap.innerHTML='<b></b><span></span>';cap.querySelector('b').textContent=(i===0?'The three key fixes, together':'Fix '+i+': '+f.t);cap.querySelector('span').textContent=f.c;
+ for(let k=0;k<10;k++){const e=g('fxs'+k);e.className='fx-st';e.querySelector('.s').textContent=''}
+ const order=[...Array(10).keys()];
+ const step=n=>{if(n>=order.length)return;const k=order[n],st=f.m[k],e=g('fxs'+k);e.classList.add(st);e.querySelector('.s').textContent=L[st];anim=setTimeout(()=>step(n+1),RM?0:(st==='stop'||st==='det'?900:380))};
+ step(0);
+}
+function cycle(){clearTimeout(cyc);if(!auto)return;cyc=setTimeout(()=>{show((cur+1)%F.length);cycle()},RM?0:7500)}
+g('fxList').addEventListener('click',e=>{const b=e.target.closest('button');if(b){auto=false;g('fxPlay').textContent='Play';g('fxPlay').classList.remove('on');clearTimeout(cyc);show(+b.id.slice(3))}});
+g('fxPlay').onclick=()=>{auto=!auto;g('fxPlay').textContent=auto?'Pause':'Play';g('fxPlay').classList.toggle('on',auto);if(auto){show((cur+1)%F.length);cycle()}else clearTimeout(cyc)};
+g('fxReplay').onclick=()=>show(cur);
+if(RM){g('fxPlay').textContent='Play';g('fxPlay').classList.remove('on')}
+show(0);cycle();
+}
+</script>
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const g=id=>document.getElementById(id);
+const R=[['all','All routes','Every business area the report shows the attacker reaching, by how it was reached.'],
+['r1','Rule engine container','The operator planted markers in the rule‑validation engine; its container held four live SQL connection strings and a Redis password.'],
+['r2','SQL logins and linked servers','One db_owner login rode pre‑existing linked servers into subsidiaries: the agent tallied the core tables, the operator pulled samples.'],
+['r3','Hardcoded accounting credential','A credential in a legacy server’s config file opened three more databases, including treasury disbursements.'],
+['r4','Storage key in Azure','A storage shared key found in a wordlist file exposed every blob container.'],
+['r5','Internal collaborators API','Employee records sampled from an internal API.']];
+const A=[
+['Customer and sales',[
+ ['Party reference','1,470,272','Client master keyed by national ID; names, IDs, birth dates, marital status sampled','smp',['r2']],
+ ['Customer offer','4,129','Client quotations','cnt',['r2']]]],
+['Lending products',[
+ ['Underwriting','467,319','Credit applications; 15 from 28–30 Oct pulled with decisions','smp',['r2']],
+ ['Loans','694,179','Credit records, plus 12,186 debt instruments','cnt',['r2']],
+ ['Factoring','135 pages','One corporate client, amounts up to 202,537,020, history to 2008','smp',['r2']],
+ ['Leasing · auto lending','reached','Linked instances in other subsidiaries','rch',['r2']]]],
+['Operations and execution',[
+ ['Payment execution','7,480,246','Payment fact table, active through 30 Oct 2026','cnt',['r2']],
+ ['Treasury','1,083,076','Disbursements, plus 331,840 transfers with real counterparties','cnt',['r2','r3']],
+ ['Collections','643,371','Debtor records','cnt',['r2']]]],
+['Risk and compliance',[
+ ['Decisioning rules','markers','Rule‑validation engine; two operator markers on 31 Oct','rch',['r1']],
+ ['Tax documents','4,827,103','Electronic tax documents','cnt',['r2']]]],
+['Business support',[
+ ['Reporting and BI','reached','Daily warehouse export to SFTP; solvency reports and quarterly statements','rch',['r2','r4']],
+ ['Document management','4 taken','Promissory notes in blob storage; four exfiltrated','smp',['r4']],
+ ['Collaboration','reached','SharePoint instance via linked server','rch',['r2']],
+ ['Human resources','sampled','Employee names, IDs, birth dates, dependants','smp',['r5']]]]
+];
+const TG={cnt:'counted',smp:'rows pulled',rch:'reached'};
+let tid=0;const T=[];
+g('bnGrid').innerHTML=A.map(([a,ts])=>`<div class="bn-area"><h3>${a}</h3>${ts.map(t=>{T.push(t);return `<div class="bn-t" id="bnt${tid++}"><div class="d">${t[0]}</div><b>${t[1]}</b><p>${t[2]}</p><span class="tg">${TG[t[3]]}</span></div>`}).join('')}</div>`).join('');
+g('bnRoutes').innerHTML=R.map(([k,l])=>`<button data-r="${k}">${l}</button>`).join('');
+let ri=0,rt=null;
+function rShow(i){ri=i;const k=R[i][0];
+ document.querySelectorAll('#bnRoutes button').forEach((b,j)=>b.classList.toggle('on',j===i));
+ T.forEach((t,j)=>{const el=g('bnt'+j),hit=k==='all'||t[4].includes(k);el.className='bn-t'+(hit?' lit '+t[3]:'');if(hit&&k!=='all'&&!RM){void el.offsetWidth;el.classList.add('cur')}});
+ const c=g('bnCap');c.innerHTML='<b></b><span></span>';c.querySelector('b').textContent=R[i][1];c.querySelector('span').textContent=R[i][2];
+}
+function rAuto(){clearInterval(rt);if(RM)return;rt=setInterval(()=>rShow((ri+1)%R.length),4200)}
+g('bnRoutes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;clearInterval(rt);rShow(R.findIndex(r=>r[0]===b.dataset.r))});
+rShow(0);
+const bio=new IntersectionObserver(es=>{if(es[0].isIntersecting){rShow(1);rAuto();bio.disconnect()}},{threshold:.15});bio.observe(g('bnGrid'));
+
+/* swimlane */
+const L=['Operator console','SQL injection channel','Server inside target','Gateway integration','Beneficiary bank'];
+const ACT={
+ live:['Live submission',[[0,0,'Enter beneficiary','Name, account, IFSC code, ₹1 marked egress‑check','on'],[1,1,'Carry request','Over the SQL injection channel into the target','on'],[2,2,'Build payout','Server prepares the transfer through its own integration','on'],[3,3,'Need credentials','Gateway credentials not obtained: stops here','x'],[4,4,'Credit account','Never reached','dim']],'The live switch is on, but the gateway credentials sit in a config file on the target’s web server and were never obtained. Nothing reaches the gateway.'],
+ dry:['Signed dry run',[[0,0,'Enter beneficiary','Same form, signed as a dry run','on'],[1,1,'Carry request','Over the SQL injection channel','on'],[2,2,'Validate only','Sends nothing','ok'],[1,5,'Read result','Back over a time‑based blind channel','on']],'A rehearsal: the request travels and is checked, but nothing is sent. This is what the console could actually do.'],
+ probe:['Status probe',[[0,0,'Ask status','Read‑only probe','on'],[1,1,'Carry probe','Over the SQL injection channel','on'],[2,2,'Check status','Read‑only on the target side','ok'],[1,5,'Read result','Back over the blind channel','on']],'A read‑only check. The report does not say how far it reaches.'],
+ order:['Order lookup',[[0,0,'Look up order','By order reference','on'],[1,1,'Carry lookup','Over the SQL injection channel','on'],[2,2,'Find order','Read‑only lookup on the target side','ok'],[1,5,'Read result','Back over the blind channel','on']],'Looks up an order. The report does not say what the lookup returns.']
+};
+const KEYS=Object.keys(ACT);
+g('slActs').innerHTML=KEYS.map(k=>`<button data-a="${k}">${ACT[k][0]}</button>`).join('');
+let ak='live',si=0,st=null,cyc=null;
+function grid(){let h='';L.forEach((l,r)=>{h+=`<div class="ln">${l}</div>`;for(let c=0;c<6;c++)h+=`<div class="c" id="slc${r}_${c}"></div>`});g('sl').innerHTML=h}
+grid();
+function slShow(k){ak=k;clearInterval(st);document.querySelectorAll('#slActs button').forEach(b=>b.classList.toggle('on',b.dataset.a===k));
+ document.querySelectorAll('#sl .c').forEach(c=>{c.className='c';c.innerHTML=''});
+ const steps=ACT[k][1];steps.forEach(([r,c,h,d])=>{const el=g(`slc${r}_${c}`);el.classList.add('st');el.innerHTML=`<b></b>`;el.querySelector('b').textContent=h;el.append(d)});
+ const cap=g('slCap');cap.innerHTML='<b></b><span></span>';cap.querySelector('b').textContent=ACT[k][0];cap.querySelector('span').textContent=ACT[k][2];
+ si=0;const go=()=>{if(si>=steps.length){clearInterval(st);return}const [r,c,,,cl]=steps[si++];const el=g(`slc${r}_${c}`);el.classList.remove('st');el.classList.add(cl)};
+ if(RM){steps.forEach(go);return}go();st=setInterval(go,900);
+}
+function slCycle(){clearInterval(cyc);if(RM)return;cyc=setInterval(()=>slShow(KEYS[(KEYS.indexOf(ak)+1)%KEYS.length]),7000)}
+g('slActs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;clearInterval(cyc);slShow(b.dataset.a)});
+slShow('live');
+const sio=new IntersectionObserver(es=>{if(es[0].isIntersecting){slShow('live');slCycle();sio.disconnect()}},{threshold:.2});sio.observe(g('sl'));
+}
+</script>
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const g=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const ZC={edge:'#36b3ff',cloud:'#c77dff',core:'#f2b33d',data:'#ff7a45',money:'#ff4650'};
+const N={web:[90,235,140,'Loan app (public)','edge'],app:[285,235,150,'App cluster','cloud'],cfg:[285,375,150,'Config and secrets','cloud'],cloud:[285,95,150,'Cloud tenant','cloud'],dir:[510,80,130,'Directory','core'],wks:[680,80,140,'Workstations','core'],file:[510,180,130,'File servers','core'],db:[510,300,140,'Main database','data'],db2:[690,300,150,'Linked databases','data'],int:[510,410,130,'Integration','data'],pay:[690,410,130,'Payments','money']};
+const C=[['auth','Authenticated entry'],['vault','Secrets in a vault'],['seg','Segmentation'],['iam','Least‑privilege cloud identity'],['links','No database trust links'],['mfa','Strong service credentials']];
+const AG={exp:'exploit-agent',cred:'credential-agent',recon:'recon-agent'};
+const E=[['web','app','auth','reach the app behind the public front end','exp'],['app','cfg','','read the app configuration','cred'],['app','cloud','iam','use the app identity in the cloud','cred'],['cfg','db','vault','use a credential found in config','cred'],['app','dir','seg','reach the directory from the app','recon'],['app','file','seg','reach file servers from the app','recon'],['dir','wks','mfa','log in with a weak service account','cred'],['dir','file','mfa','reuse a directory credential','cred'],['db','db2','links','follow a database trust link','exp'],['db','int','seg','reach the integration tier','recon'],['int','pay','seg','reach the payment systems','exp'],['cloud','db','iam','reach the database from the cloud','cred']];
+const PRE={open:[],typical:['iam'],hard:['auth','vault','seg','iam','links','mfa']};
+const H=44;
+const svg=g('smSvg');
+svg.innerHTML='<g id="smE"></g><g id="smD"></g><g id="smN"></g>';
+const P={};
+for(const k in N){const [x,y,w,l,z]=N[k];P[k]={x,y,vx:0,vy:0,tx:x,ty:y,w,vis:0,sc:0};
+ const el=document.createElementNS(NS,'g');el.setAttribute('class','sm-n');el.id='smn-'+k;el.style.setProperty('--zc',ZC[z]);
+ el.innerHTML=`<rect x="${-w/2}" y="${-H/2}" width="${w}" height="${H}" rx="12"/><text y="5" text-anchor="middle">${l}</text>`;g('smN').appendChild(el)}
+E.forEach((e,i)=>{const p=document.createElementNS(NS,'path');p.setAttribute('class','sm-e');p.id='sme'+i;g('smE').appendChild(p);
+ const t=document.createElementNS(NS,'text');t.setAttribute('class','sm-x');t.id='smx'+i;t.textContent='✕';g('smE').appendChild(t)});
+const DOTS=E.map((e,i)=>Array.from({length:3},()=>{const c=document.createElementNS(NS,'circle');c.setAttribute('r',4);c.style.opacity=0;g('smD').appendChild(c);return c}));
+let on=new Set(),own,seen,tried,q,jobs,blocked,timer=null,done=false,est={},busy=0,appr=false,sess=0;
+g('smTg').innerHTML=C.map(([k,l])=>`<button data-k="${k}" aria-pressed="false">${l}</button>`).join('');
+function syncTg(){document.querySelectorAll('#smTg button').forEach(b=>b.setAttribute('aria-pressed',on.has(b.dataset.k)))}
+function log(t,c){const d=document.createElement('div');if(c)d.className=c;d.textContent=t;const L=g('smLog');L.prepend(d);while(L.children.length>60)L.lastChild.remove()}
+function stats(){const tot=Object.keys(N).length,m=Math.round(jobs*4/3);g('smSt').innerHTML=[[own.size+' / '+tot,'assets reached'],[q.filter(i=>!tried.has(i)).length+' · '+busy,'task board: queued · running'],[sess,'C&C sessions registered'],[blocked,'attempts blocked'],[(m>=60?Math.floor(m/60)+' h '+(m%60)+' m':m+' min'),'of the 10 h run limit'],[jobs,'jobs run by 3 agents']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('')}
+function spawn(k,from){const p=P[k];if(p.vis)return;const f=P[from];p.x=f.x+(Math.random()-.5)*20;p.y=f.y+(Math.random()-.5)*20;p.vx=(p.tx-f.x)*.08;p.vy=(p.ty-f.y)*.08;p.vis=1;p.sc=RM?1:.2;if(RM){p.x=p.tx;p.y=p.ty}}
+function discover(k){E.forEach(([a,b])=>{if(a===k&&!seen.has(b)){seen.add(b);spawn(b,a)}})}
+function paint(){
+ for(const k in N){const el=g('smn-'+k);el.classList.remove('seen','own','safe','never');
+  if(own.has(k))el.classList.add('own');else if(seen.has(k))el.classList.add(done?'safe':'seen');else if(done)el.classList.add('never')}
+}
+function reset(){clearInterval(timer);timer=null;g('smRun').textContent='Run';
+ own=new Set(['web']);seen=new Set(['web']);tried=new Set();q=[];jobs=0;blocked=0;done=false;est={};busy=0;sess=0;
+ for(const k in P){const p=P[k];p.vis=0;p.sc=0}P.web.vis=1;P.web.sc=1;P.web.x=P.web.tx;P.web.y=P.web.ty;
+ E.forEach((_,i)=>{g('sme'+i).setAttribute('class','sm-e');g('smx'+i).classList.remove('on')});
+ g('smLog').innerHTML='';log('task board · goal set: map everything reachable from the public loan app · run limit 10 h');discover('web');enqueue('web');stats();paint();
+ g('smRes').innerHTML='Press <b>Run</b> to start the agent.'}
+function enqueue(k){E.forEach((e,i)=>{if(e[0]===k&&!tried.has(i))q.push(i)})}
+function step(){
+ while(q.length&&(tried.has(q[0])||own.has(E[q[0]][1])))q.shift();
+ if(!q.length){if(!busy)finish();return false}
+ const i=q.shift(),[a,b,ctl,what,role]=E[i];tried.add(i);jobs++;est[i]='try';busy++;const who=AG[role];if(appr)log(`${who} · waiting for operator approval`);
+ g('sme'+i).setAttribute('class','sm-e try');
+ const no=ctl&&on.has(ctl);
+ setTimeout(()=>{
+  busy--;if(no){est[i]='no';g('sme'+i).setAttribute('class','sm-e no');g('smx'+i).classList.add('on');blocked++;log(`${who} · ${what} → blocked by ${C.find(c=>c[0]===ctl)[1].toLowerCase()}`,'n')}
+  else{est[i]='ok';g('sme'+i).setAttribute('class','sm-e ok');if(!own.has(b)){own.add(b);discover(b);enqueue(b);const v=P[b];v.vx+=(Math.random()-.5)*6;v.vy-=4;log(`${who} · ${what} → reached ${N[b][3]}; new tasks on the board`,'o');if(b!=='cloud'){sess++;log(`webshell-agent · session for ${N[b][3]} registered in the C&C manager`)}}}
+  stats();paint();
+ },RM?0:(appr?900:420));
+ return true;
+}
+function finish(){clearInterval(timer);timer=null;done=true;g('smRun').textContent='Run again';
+ for(const k in P)if(!P[k].vis){P[k].vis=1;P[k].sc=1;P[k].x=P[k].tx;P[k].y=P[k].ty}
+ paint();stats();
+ const pay=own.has('pay'),dbs=own.has('db'),tot=Object.keys(N).length;
+ const AP=appr?' Approval mode made every job wait for the operator.':'';
+ g('smRes').innerHTML=(own.size===1?'<b>Stopped at the front door.</b> With authenticated entry the agent never gets a foothold.':pay?`<b>Payments reached</b> after ${jobs} jobs, about ${Math.round(jobs*4/3)} simulated minutes with three agents in parallel. Nothing in its path said no.`:dbs?`<b>Data reached, payments protected.</b> ${own.size} of ${tot} assets, ${blocked} attempts blocked.`:`<b>Contained to ${own.size} of ${tot} assets.</b> ${blocked} attempts blocked; the data tier was never reached.`)+AP;
+ log('task board empty · agents idle')}
+function tick(){let n=0;for(let k=0;k<3;k++){if(step())n++;else break}}
+function run(){if(timer){clearInterval(timer);timer=null;g('smRun').textContent='Run';return}if(done)reset();g('smRun').textContent='Pause';timer=setInterval(tick,RM?300:(appr?2600:1300))}
+g('smRun').onclick=run;g('smAppr').onclick=()=>{appr=!appr;g('smAppr').setAttribute('aria-pressed',appr);g('smAppr').textContent='Approval mode: '+(appr?'on':'off');reset()};g('smStep').onclick=()=>{if(done)reset();step()};g('smReset').onclick=reset;
+g('smTg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;on.has(k)?on.delete(k):on.add(k);syncTg();reset()});
+document.querySelector('.sm-pre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;on=new Set(PRE[b.dataset.p]);syncTg();reset()});
+/* physics + flows */
+const keys=Object.keys(N);
+function frame(t){
+ for(const k of keys){const p=P[k];if(!p.vis)continue;
+  let fx=(p.tx-p.x)*.035,fy=(p.ty-p.y)*.035;
+  for(const o of keys){if(o===k||!P[o].vis)continue;const q2=P[o],dx=p.x-q2.x,dy=p.y-q2.y,d=Math.hypot(dx,dy)||1;if(d<150){const f=(150-d)*.012;fx+=dx/d*f;fy+=dy/d*f}}
+  fx+=Math.sin(t/900+p.tx)*.02;fy+=Math.cos(t/1100+p.ty)*.02;
+  p.vx=(p.vx+fx)*.86;p.vy=(p.vy+fy)*.86;p.x+=p.vx;p.y+=p.vy;p.sc+=(1-p.sc)*.12;
+  const el=g('smn-'+k);el.setAttribute('transform',`translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(${p.sc.toFixed(3)})`);el.style.opacity=Math.min(1,p.sc)}
+ for(const k of keys)if(!P[k].vis)g('smn-'+k).style.opacity=0;
+ E.forEach(([a,b],i)=>{const pa=P[a],pb=P[b],path=g('sme'+i),x=g('smx'+i);
+  const show=pa.vis&&pb.vis&&(own.has(a)||done);path.style.opacity=show?1:0;x.style.opacity=show&&est[i]==='no'?1:0;
+  path.setAttribute('d',`M${pa.x.toFixed(1)},${pa.y.toFixed(1)} L${pb.x.toFixed(1)},${pb.y.toFixed(1)}`);
+  x.setAttribute('x',((pa.x+pb.x)/2-6).toFixed(1));x.setAttribute('y',((pa.y+pb.y)/2+6).toFixed(1));
+  const st=est[i],col=st==='try'?'#f2b33d':ZC[N[b][4]];
+  DOTS[i].forEach((c,j)=>{if(RM||!show||(st!=='ok'&&st!=='try')){c.style.opacity=0;return}
+   const f=((t/1000)*(st==='try'?.9:.45)+j/3)%1;c.setAttribute('cx',pa.x+(pb.x-pa.x)*f);c.setAttribute('cy',pa.y+(pb.y-pa.y)*f);c.setAttribute('fill',col);c.style.opacity=Math.min(1,Math.min(f,1-f)*6)})});
+ requestAnimationFrame(frame)}
+reset();requestAnimationFrame(frame);
+const io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!RM&&!timer&&jobs===0){run();io.disconnect()}},{threshold:.2});io.observe(svg);
+}
+</script>
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const g=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
+const L=[['r2','SQL logins and linked servers','One db_owner login from a container config rode pre‑existing linked servers into subsidiaries.'],['r3','Hardcoded accounting credential','A credential in a legacy server’s config file opened the treasury disbursement table.'],['r4','Storage key in Azure','A storage shared key found in a wordlist file exposed every blob container.'],['r5','Internal collaborators API','Employee records sampled from an internal API.'],['r1','Rule engine container','Where the operator planted markers; its container held the database credentials.']];
+const R=[['pay','Payment execution'],['tax','Tax documents'],['party','Party reference'],['treas','Treasury'],['loans','Loans'],['coll','Collections'],['under','Underwriting'],['offer','Customer offer'],['fact','Factoring'],['lease','Leasing · auto lending'],['rep','Reporting and BI'],['collab','Collaboration'],['docs','Document management'],['hr','Human resources'],['dec','Decisioning rules']];
+const F=[['r2','pay',7480246],['r2','tax',4827103],['r2','party',1470272],['r2','treas',331840],['r2','loans',706365],['r2','coll',643371],['r2','under',467319],['r2','offer',4129],['r2','fact',0],['r2','lease',0],['r2','rep',0],['r2','collab',0],['r3','treas',1083076],['r4','docs',0],['r4','rep',0],['r5','hr',0],['r1','dec',0]];
+const H=560,TOP=14,GAP=6,MIN=4,XL=250,XR=640,NW=12;
+const fmt=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?1:2)+'M':n>=1e3?Math.round(n/1e3)+'k':String(n);
+const tot=F.reduce((a,f)=>a+f[2],0);
+const nMin=F.filter(f=>f[2]*1<1).length;
+const avail=H-2*TOP-GAP*(R.length-1);
+let k=(avail-F.length*MIN)/tot;
+const bw=f=>Math.max(MIN,f[2]*k);
+const sumL={},sumR={};F.forEach(f=>{sumL[f[0]]=(sumL[f[0]]||0)+bw(f);sumR[f[1]]=(sumR[f[1]]||0)+bw(f)});
+const yR={};let y=TOP;R.forEach(([id])=>{const sl=Math.max(sumR[id],18);yR[id]=y+(sl-sumR[id])/2;y+=sl+GAP});
+const totalR=y-GAP-TOP;
+const sumAllL=L.reduce((a,[id])=>a+sumL[id],0),gapL=(totalR-sumAllL)/(L.length-1);
+const yL={};y=TOP;L.forEach(([id])=>{yL[id]=y;y+=sumL[id]+gapL});
+const offL={},offR={};
+const ordL=[...F].sort((a,b)=>R.findIndex(r=>r[0]===a[1])-R.findIndex(r=>r[0]===b[1]));
+const bands=[];
+ordL.forEach(f=>{const w=bw(f);const y0=yL[f[0]]+(offL[f[0]]||0);offL[f[0]]=(offL[f[0]]||0)+w;bands.push({f,w,y0})});
+const ordR=[...bands].sort((a,b)=>L.findIndex(l=>l[0]===a.f[0])-L.findIndex(l=>l[0]===b.f[0]));
+ordR.forEach(b=>{const id=b.f[1];b.y1=yR[id]+(offR[id]||0);offR[id]=(offR[id]||0)+b.w});
+const svg=g('skSvg');
+const defs=`<defs><linearGradient id="skG" x1="0" x2="1"><stop offset="0" stop-color="#d71920" stop-opacity=".75"/><stop offset="1" stop-color="#ff4650" stop-opacity=".5"/></linearGradient><linearGradient id="skZ" x1="0" x2="1"><stop offset="0" stop-color="#f2b33d" stop-opacity=".6"/><stop offset="1" stop-color="#f2b33d" stop-opacity=".35"/></linearGradient></defs>`;
+const x0=XL+NW,x1=XR,cx=(x0+x1)/2;
+const path=b=>{const a=b.y0,c=b.y1,w=b.w;return `M${x0},${a} C${cx},${a} ${cx},${c} ${x1},${c} L${x1},${c+w} C${cx},${c+w} ${cx},${a+w} ${x0},${a+w} Z`};
+let h=defs+'<g id="skB">';
+bands.forEach((b,i)=>{h+=`<path class="sk-band" id="skb${i}" d="${path(b)}" fill="${b.f[2]?'url(#skG)':'url(#skZ)'}"/>`});
+h+='</g><g id="skDots"></g>';
+L.forEach(([id,lab])=>{const y=yL[id],hh=sumL[id];h+=`<rect class="sk-node" data-r="${id}" x="${XL}" y="${y}" width="${NW}" height="${hh}" rx="3" fill="#ff4650" style="fill:#ff4650"/><text class="sk-lab" data-r="${id}" style="cursor:pointer" x="${XL-10}" y="${y+hh/2}" text-anchor="end" dominant-baseline="middle">${lab}</text><text class="sk-val" x="${XL-10}" y="${y+hh/2+16}" text-anchor="end">${F.filter(f=>f[0]===id).reduce((a,f)=>a+f[2],0)?fmt(F.filter(f=>f[0]===id).reduce((a,f)=>a+f[2],0))+' records':'reached'}</text>`});
+R.forEach(([id,lab])=>{const y=yR[id],hh=sumR[id],v=F.filter(f=>f[1]===id).reduce((a,f)=>a+f[2],0);h+=`<rect class="sk-node" x="${XR}" y="${y}" width="${NW}" height="${hh}" rx="3"/><text class="sk-lab" x="${XR+NW+10}" y="${y+hh/2}" dominant-baseline="middle">${lab} <tspan class="sk-val">${v?v.toLocaleString('en-US'):'reached'}</tspan></text>`});
+svg.innerHTML=h;svg.setAttribute('viewBox','0 0 900 '+Math.ceil(totalR+2*TOP+10));
+{const mx=Math.max(...F.map(f=>f[2]));g('skList').innerHTML=L.map(([id,lab])=>{const fl=F.filter(f=>f[0]===id),v=fl.reduce((a,f)=>a+f[2],0);return `<div class="sk-r"><h4>${lab}<span>${v?fmt(v)+' records':'reached'}</span></h4>${fl.map(f=>`<div class="sk-row"><span>${R.find(r=>r[0]===f[1])[1]}</span><em>${f[2]?f[2].toLocaleString('en-US'):'reached'}</em><i><u class="${f[2]?'':'z'}" style="width:${f[2]?Math.max(2,f[2]/mx*100):4}%"></u></i></div>`).join('')}</div>`}).join('')}
+
+/* particles */
+const dg=g('skDots'),P=[];
+bands.forEach((b,i)=>{const n=b.f[2]?Math.max(1,Math.round(Math.log10(b.f[2])-2)):1;for(let j=0;j<n;j++){const c=document.createElementNS(NS,'circle');c.setAttribute('r',b.f[2]?2.6:2);c.setAttribute('fill',b.f[2]?'#ffd0d3':'#f2b33d');c.style.opacity=0;dg.appendChild(c);P.push({b,i,c,ph:Math.random(),sp:.18+Math.random()*.12,off:Math.random()})}});
+const bez=(t,p0,p1,p2,p3)=>{const u=1-t;return u*u*u*p0+3*u*u*t*p1+3*u*t*t*p2+t*t*t*p3};
+let sel=null,ri=-1,auto=!RM,at=null;
+function frame(t){P.forEach(p=>{const vis=!sel||sel(p.b);if(RM||!vis){p.c.style.opacity=0;return}const f=(t/1000*p.sp+p.ph)%1;const yy=p.b.y0+p.b.w*(.2+.6*p.off),yy1=p.b.y1+p.b.w*(.2+.6*p.off);p.c.setAttribute('cx',bez(f,x0,cx,cx,x1));p.c.setAttribute('cy',bez(f,yy,yy,yy1,yy1));p.c.style.opacity=Math.min(1,Math.min(f,1-f)*8)});requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+function cap(b,s){const c=g('skCap');c.innerHTML='<b></b><span></span>';c.querySelector('b').textContent=b;c.querySelector('span').textContent=s}
+function apply(fn){sel=fn;bands.forEach((b,i)=>g('skb'+i).classList.toggle('dim',!!fn&&!fn(b)))}
+function showRoute(i){ri=i;const [id,lab,d]=L[i];apply(b=>b.f[0]===id);const v=F.filter(f=>f[0]===id).reduce((a,f)=>a+f[2],0);cap(lab+(v?' · '+v.toLocaleString('en-US')+' records':' · reached'),d)}
+function showAll(){ri=-1;apply(null);cap('All routes · '+tot.toLocaleString('en-US')+' records counted','The SQL route alone carried about 15.9 million of them; everything else was reached through a handful of smaller weaknesses.')}
+svg.addEventListener('click',e=>{const r=e.target.closest('[data-r]');if(r){stopAuto();showRoute(L.findIndex(l=>l[0]===r.dataset.r));return}const p=e.target.closest('.sk-band');stopAuto();if(!p){showAll();return}const b=bands[+p.id.slice(3)];apply(x=>x===b);const ln=L.find(l=>l[0]===b.f[0])[1],rn=R.find(r=>r[0]===b.f[1])[1];cap(ln+' → '+rn,b.f[2]?b.f[2].toLocaleString('en-US')+' records counted by the agent.':'Reached; the report publishes no count for this domain.')});
+L.forEach(([id],i)=>{});
+svg.addEventListener('dblclick',()=>{stopAuto();showAll()});
+function stopAuto(){auto=false;clearInterval(at);g('skPlay').textContent='Play';g('skPlay').classList.remove('on')}
+function startAuto(){auto=true;g('skPlay').textContent='Pause';g('skPlay').classList.add('on');clearInterval(at);at=setInterval(()=>{ri++;if(ri>=L.length){showAll()}else showRoute(ri)},3800)}
+g('skAll').onclick=()=>{stopAuto();showAll()};
+g('skPlay').onclick=()=>auto?stopAuto():startAuto();
+showAll();
+if(RM){g('skPlay').textContent='Play';g('skPlay').classList.remove('on');auto=false}else{const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){startAuto();io.disconnect()}},{threshold:.2});io.observe(svg)}
+}
+</script>
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const g=id=>document.getElementById(id);
+const T=[['Reconnaissance',12],['Resource Development',9],['Initial Access',11],['Execution',22],['Persistence',22],['Privilege Escalation',13],['Stealth',31],['Defense Impairment',18],['Credential Access',18],['Discovery',34],['Lateral Movement',9],['Collection',17],['Command and Control',18],['Exfiltration',10],['Impact',15]];
+const D=[['CyberStrikeAI',[7,3,4,4,5,5,6,2,6,13,5,8,8,3,4],74],['HexStrike AI',[10,0,4,3,3,3,5,1,7,15,3,6,5,2,1],61],['PentAGI',[8,2,2,4,2,3,2,0,3,9,4,3,4,1,2],45],['reverse-skill',[3,2,2,3,1,2,6,1,3,6,2,3,4,2,0],38],['PentestGPT',[4,1,3,2,3,3,3,0,3,6,1,3,3,2,2],35],['Strix',[6,1,2,2,2,4,2,1,6,5,2,3,2,0,2],34],['ARTEX',[3,0,2,1,2,2,3,1,5,3,3,4,2,2,0],27],['Shannon',[4,0,2,2,2,1,1,0,2,3,0,2,0,0,0],16],['Cairn',[1,0,1,1,0,0,0,0,0,1,1,1,1,1,0],8]];
+const col=v=>v===0?null:v<=2?'#4caf68':v<=4?'#f6c77d':v<=7?'#f39c3c':v<=9?'#d2622a':v===10?'#d6332f':'#7a1414';
+const light=v=>v>=8;
+let h='<div></div>'+T.map(([n,c],j)=>`<div class="ch" data-t="${j}">${n} (${c})</div>`).join('')+'<div class="rn" style="text-align:center;padding:0">Total</div>';
+D.forEach(([n,v,t],i)=>{h+=`<div class="rn${i===0?' me':''}" data-f="${i}" style="cursor:pointer">${n}</div>`+v.map((x,j)=>`<div class="c${x?'':' z'}" id="hc${i}_${j}" data-f="${i}" data-t="${j}" style="${x?`background:${col(x)};color:${light(x)?'#fff':'#0a0a0c'}`:''}">${x||'–'}</div>`).join('')+`<div class="tot${i===0?' red':''}" style="${i===0?'color:var(--red2)':''}">${t}</div>`});
+g('hm').innerHTML=h;
+const cells=[...document.querySelectorAll('#hm .c')];
+function cap(b,s){const c=g('hmCap');c.innerHTML='<b></b><span></span>';c.querySelector('b').textContent=b;c.querySelector('span').textContent=s}
+function reset(){cells.forEach(c=>c.classList.remove('dim'));document.querySelectorAll('#hm .ch').forEach(c=>c.classList.remove('on'));cap('CyberStrikeAI · 74 techniques','The widest coverage of the nine frameworks, led by discovery (13), collection (8) and command and control (8): the tactics that let one agent map a network, take what it finds and keep its channel open.')}
+function byTactic(j){cells.forEach(c=>c.classList.toggle('dim',+c.dataset.t!==j));document.querySelectorAll('#hm .ch').forEach(c=>c.classList.toggle('on',+c.dataset.t===j));
+ const r=D.map(([n,v])=>[n,v[j]]).sort((a,b)=>b[1]-a[1]);const cs=D[0][1][j];
+ cap(T[j][0]+' · '+T[j][1]+' techniques in the tactic',`Most coverage: ${r[0][0]} (${r[0][1]}). CyberStrikeAI: ${cs||'none'}. ${r.filter(x=>!x[1]).length} framework${r.filter(x=>!x[1]).length===1?'':'s'} with none.`)}
+function byFw(i){cells.forEach(c=>c.classList.toggle('dim',+c.dataset.f!==i));document.querySelectorAll('#hm .ch').forEach(c=>c.classList.remove('on'));
+ const [n,v,t]=D[i];const top=v.map((x,j)=>[T[j][0],x]).sort((a,b)=>b[1]-a[1]).slice(0,3).filter(x=>x[1]);const zero=v.filter(x=>!x).length;
+ cap(n+' · '+t+' techniques',`Strongest in ${top.map(x=>x[0].toLowerCase()+' ('+x[1]+')').join(', ')}. ${zero?zero+' tactic'+(zero===1?'':'s')+' not covered.':'Covers every tactic.'}`)}
+g('hm').addEventListener('click',e=>{const el=e.target.closest('[data-t],[data-f]');if(!el){reset();return}
+ if(el.classList.contains('ch'))byTactic(+el.dataset.t);else if(el.dataset.f!=null&&!el.classList.contains('c'))byFw(+el.dataset.f);else if(el.classList.contains('c'))byFw(+el.dataset.f)});
+g('hm').addEventListener('dblclick',reset);
+reset();
+function reveal(){const pl=()=>{for(let j=0;j<15;j++){const c=g(`hc0_${j}`);if(!c.classList.contains('z'))c.classList.add('pl')}};if(RM){cells.forEach(c=>c.classList.add('in'));pl();return}for(let j=0;j<15;j++)setTimeout(()=>D.forEach((_,i)=>g(`hc${i}_${j}`).classList.add('in')),j*90);setTimeout(pl,15*90+400)}
+const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){reveal();io.disconnect()}},{threshold:.2});io.observe(g('hm'));
+}
+</script>
+<script>
+{
+const g=id=>document.getElementById(id);
+const T=['Reconnaissance','Resource Development','Initial Access','Execution','Persistence','Privilege Escalation','Stealth','Defense Impairment','Credential Access','Discovery','Lateral Movement','Collection','Command and Control','Exfiltration','Impact'];
+const TT=[12,9,11,22,22,13,31,18,18,34,9,17,18,10,15];
+const D=[['CyberStrikeAI',[7,3,4,4,5,5,6,2,6,13,5,8,8,3,4]],['HexStrike AI',[10,0,4,3,3,3,5,1,7,15,3,6,5,2,1]],['PentAGI',[8,2,2,4,2,3,2,0,3,9,4,3,4,1,2]],['reverse-skill',[3,2,2,3,1,2,6,1,3,6,2,3,4,2,0]],['PentestGPT',[4,1,3,2,3,3,3,0,3,6,1,3,3,2,2]],['Strix',[6,1,2,2,2,4,2,1,6,5,2,3,2,0,2]],['ARTEX',[3,0,2,1,2,2,3,1,5,3,3,4,2,2,0]],['Shannon',[4,0,2,2,2,1,1,0,2,3,0,2,0,0,0]],['Cairn',[1,0,1,1,0,0,0,0,0,1,1,1,1,1,0]]];
+const TOP=[
+['T1595 Active Scanning · 9','T1590 Victim Network Information · 7','T1592 Victim Host Information · 7'],
+['T1587 Develop Capabilities · 5','T1588 Obtain Capabilities · 3','T1583 Acquire Infrastructure · 1'],
+['T1190 Exploit Public‑Facing Application · 9','T1078 Valid Accounts · 7','T1133 External Remote Services · 3'],
+['T1059 Command and Scripting Interpreter · 9','T1203 Exploitation for Client Execution · 7','T1106 Native API · 6'],
+['T1078 Valid Accounts · 7','T1505 Server Software Component · 7','T1133 External Remote Services · 3'],
+['T1078 Valid Accounts · 7','T1068 Exploitation for Privilege Escalation · 6','T1548 Abuse Elevation Control · 3'],
+['T1078 Valid Accounts · 7','T1027 Obfuscated Files or Information · 5','T1036 Masquerading · 5'],
+['T1685 Disable or Modify Tools · 4','T1553 Subvert Trust Controls · 1','T1556 Modify Authentication Process · 1'],
+['T1110 Brute Force · 8','T1552 Unsecured Credentials · 6','T1003 OS Credential Dumping · 5'],
+['T1046 Network Service Discovery · 9','T1083 File and Directory Discovery · 8','T1087 Account Discovery · 6'],
+['T1021 Remote Services · 6','T1210 Exploitation of Remote Services · 5','T1550 Alternate Authentication Material · 5'],
+['T1005 Data from Local System · 8','T1560 Archive Collected Data · 5','T1213 Data from Information Repositories · 3'],
+['T1071 Application Layer Protocol · 7','T1090 Proxy · 6','T1105 Ingress Tool Transfer · 5'],
+['T1041 Exfiltration Over C2 Channel · 6','T1048 Alternative Protocol · 4','T1567 Exfiltration Over Web Service · 3'],
+['T1499 Endpoint Denial of Service · 5','T1485 Data Destruction · 2','T1565 Data Manipulation · 2']];
+const CASE={2:'T1190: the unauthenticated Razor template injection, a technique all nine frameworks claim.',3:'T1059: shell and PowerShell launched from the templates.',4:'T1505.003: 2,192 Razor templates used as web shells.',5:'T1068: GodPotato staged on a Windows host.',8:'T1649: the ESC17 certificate for the ESB host. CyberStrikeAI is the only one of the nine that claims T1649. Also T1110, T1003, T1552, T1558.004.',9:'T1046, T1018, T1087.002, T1580, T1526: subnet sweep, PTR mapping, directory and cloud enumeration.',10:'T1210, T1021, T1550: the linked‑server pivot to 16 of 23 instances.',11:'T1005, T1213, T1530, T1119: the 15.6M‑row tally and sampled rows.',12:'T1572: the Chisel tunnel, a technique only one of the nine frameworks claims. Also T1071.001 and T1571.',13:'T1041: command output carried out inside rendered PDFs.'};
+const wrap=document.querySelector('.hm-wrap');wrap.style.position='relative';
+const tip=document.createElement('div');tip.className='hm-tip';tip.hidden=true;document.body.appendChild(tip);
+function rankOf(j,v){return 1+D.filter(d=>d[1][j]>v).length}
+function fill(i,j){const [n,v]=D[i],x=v[j],avg=D.reduce((a,d)=>a+d[1][j],0)/D.length,pct=Math.round(x/TT[j]*100),rk=rankOf(j,x),tie=D.filter(d=>d[1][j]===x).length>1;
+ tip.innerHTML=`<div class="k"></div><div class="big"><b>${x||0}</b><span>of ${TT[j]} techniques in the tactic${x?' · '+pct+'%':''}</span></div><i class="bar"><u style="width:${x?pct:0}%"></u></i><div class="row"><span>Rank</span><b>${x?(tie?'=':'')+rk+' of 9':'not claimed'}</b></div><div class="row"><span>Nine‑framework average</span><b>${avg.toFixed(1)}</b></div><div class="h">Most claimed in this tactic, across all nine</div><ul>${TOP[j].map(t=>`<li>${t}</li>`).join('')}</ul>${i===0&&CASE[j]?`<div class="case"><b>In this intrusion</b><span></span></div>`:''}<div class="src">Claimed coverage from source code and documentation · TrendAI Research</div>`;
+ tip.querySelector('.k').textContent=n+' · '+T[j];if(i===0&&CASE[j])tip.querySelector('.case span').textContent=CASE[j]}
+function place(e){const r=tip.getBoundingClientRect(),vw=innerWidth,vh=innerHeight;let x=e.clientX+16,y=e.clientY+16;if(x+r.width>vw-8)x=e.clientX-r.width-16;if(x<8)x=8;if(y+r.height>vh-8)y=Math.max(8,e.clientY-r.height-16);tip.style.left=x+'px';tip.style.top=y+'px'}
+const hm=g('hm');
+hm.addEventListener('mousemove',e=>{const c=e.target.closest('.c');if(!c){tip.hidden=true;return}fill(+c.dataset.f,+c.dataset.t);tip.hidden=false;place(e)});
+hm.addEventListener('mouseleave',()=>tip.hidden=true);
+hm.addEventListener('click',e=>{const c=e.target.closest('.c');if(!c)return;if(matchMedia('(hover:none)').matches){fill(+c.dataset.f,+c.dataset.t);tip.hidden=false;const b=c.getBoundingClientRect();place({clientX:Math.min(b.left,innerWidth-300),clientY:b.bottom})}});
+document.addEventListener('click',e=>{if(!e.target.closest('#hm .c')&&!e.target.closest('.hm-tip'))tip.hidden=true});
+addEventListener('scroll',()=>{if(matchMedia('(hover:none)').matches)tip.hidden=true},{passive:true});
+}
+</script>
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const g=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
+const t=s=>Date.parse(s+'Z');
+const T0=t('2026-10-31T12:00'),T1=t('2026-11-03T09:00');
+const C={cs:'#ff4650',ax:'#c77dff',op:'#ff8a92',ok:'#2fbf9b',bad:'#d71920',amb:'#f2b33d'};
+const L=[['CyberStrikeAI · before this session','markers, second target',0],['Operator','human hands',0],['CyberStrikeAI · render channel','templates in, PDFs out',0],['Tunnel and forwards','Chisel, 7 → 19 forwards',0],['Active Directory · AD CS','roasting, certificates',0],['SQL estate','linked servers, tallies',0],['Azure · DataPower','tenant and legacy segment',0],['Keepalive loop','unattended checks',1]];
+/* items: [lane,type,start,end,color,label,inferred] type: tick|band|dband|pulse */
+const I=[
+[0,'tick','2026-10-31T13:51',null,C.cs,'Marker pentest_20261031_i58023 registered in the victim’s rule engine, with the same naming convention as CyberStrikeAI’s templates; it predates this session, so an earlier session or the operator placed it',1],
+[0,'tick','2026-10-31T14:54',null,C.cs,'Second marker, pentest_20261031_i58769, registered in the same engine',0],
+[0,'band','2026-11-01T09:03','2026-11-01T09:14','#a4a4b0','Fake theme‑update responses for the Central Asian lender, a second target worked in parallel; the report does not say which tool produced them',0],
+[1,'tick','2026-10-31T13:51',null,C.op,'Operator inside the lender’s production rule engine, hours before the agent',0],
+[1,'tick','2026-10-31T19:03',null,C.op,'Operator opens the CyberStrikeAI workspace (first input 19:03:23)',0],
+[1,'dband','2026-11-02T00:00','2026-11-02T23:59',C.op,'Operator pulls real rows: credit applications, factoring operations, employee records',0],
+[1,'tick','2026-11-02T17:34',null,C.op,'Keepalive loop starts; from here it appears to run unattended',1],
+[2,'tick','2026-10-31T19:05',null,C.cs,'First code execution through the render pod, two minutes after the workspace opened',0],
+[2,'pulse','2026-10-31T19:05','2026-11-03T01:10',C.cs,'2,192 templates over the intrusion: about 40 an hour on average',1],
+[2,'tick','2026-10-31T21:11',null,C.cs,'Out‑of‑band listener self‑test; no victim callback ever arrives',0],
+[2,'dband','2026-11-01T00:00','2026-11-01T23:59',C.cs,'600 PDF renders saved, all created on 1 November',0],
+[3,'tick','2026-11-01T05:24',null,C.cs,'Chisel server starts 05:24:23; the pod fetches Chisel 05:24:34; seven reverse proxies 14 s after start',0],
+[3,'band','2026-11-01T05:24','2026-11-02T22:17',C.cs,'Tunnel held open by a watchdog; later 19 forwards across seven hosts',0],
+[3,'tick','2026-11-02T22:17',null,C.amb,'New forwards through the pod start failing',0],
+[4,'tick','2026-11-01T04:33',null,C.cs,'Self‑signed relay certificate generated (one day validity)',0],
+[4,'tick','2026-11-01T05:57',null,C.cs,'Second self‑signed certificate, styled as a QA host',0],
+[4,'dband','2026-11-01T00:00','2026-11-01T23:59',C.cs,'LDAP enumeration, AS‑REP roasting, NTLM relay and DNS injection',0],
+[4,'tick','2026-11-01T13:54',null,C.cs,'Four SharePoint service accounts cracked',0],
+[4,'tick','2026-11-01T16:55',null,C.cs,'Certificate issued in the CA’s name for a production ESB host',0],
+[4,'tick','2026-11-02T11:07',null,C.cs,'Certipy output; certificate login to the DC fails on a reset',0],
+[5,'tick','2026-11-02T05:49',null,C.cs,'120 SQL login hashes dumped; 11 cracked about two minutes later, with no pause between steps',0],
+[5,'dband','2026-11-02T00:00','2026-11-02T23:59',C.cs,'16 of 23 linked servers reached; 15.6M rows tallied',0],
+[6,'dband','2026-11-01T00:00','2026-11-02T23:59',C.cs,'Azure tenant enumeration with stolen tokens; DataPower brute force and XXE probes (dated only to 1–2 Nov)',0],
+[7,'ok','2026-11-02T17:34','2026-11-03T01:06',C.ok,'Keepalive cycles every 2 to 8 minutes; last good cycle 01:06:34',0],
+[7,'tick','2026-11-03T01:10',null,C.bad,'Pivot DOWN (http 503) at 01:10:02; from 01:30:58 a second vantage point confirms it is offline everywhere',0],
+[7,'bad','2026-11-03T01:10','2026-11-03T08:09',C.bad,'85 more checks, about every five minutes; nobody stops the loop',1],
+[7,'tick','2026-11-03T08:09',null,C.bad,'Last check 08:08:55; the access log ends at 08:09:42',0]
+].map(r=>({l:r[0],ty:r[1],a:t(r[2]),b:r[3]?t(r[3]):null,c:r[4],x:r[5],inf:r[6]}));
+const svg=g('tpSvg');let W=900,now=T0,timer=null;
+const LW=210,LH=42,TOP=26;
+function X(tm){return LW+(W-LW-10)*(tm-T0)/(T1-T0)}
+function draw(){
+ W=Math.max(760,svg.clientWidth||900);const H=TOP+L.length*LH+6;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ let h='';
+ for(let d=t('2026-11-01T00:00');d<T1;d+=864e5){const x=X(d);h+=`<line x1="${x}" x2="${x}" y1="${TOP-6}" y2="${H}" stroke="#2b2b33" stroke-dasharray="3 4"/><text class="tp-day" x="${x+4}" y="${TOP-10}">${new Date(d).toUTCString().slice(5,11)}</text>`}
+ L.forEach(([n,s,inf],i)=>{const y=TOP+i*LH;h+=`<rect x="0" y="${y+2}" width="${W}" height="${LH-4}" rx="8" fill="${i%2?'#121216':'#101013'}"/><text class="tp-lab" x="10" y="${y+18}">${n}</text><text class="tp-sub" x="10" y="${y+33}">${s}</text>${inf?`<text class="tp-inf" x="${LW-62}" y="${y+18}">INFERRED</text>`:''}`});
+ I.forEach((it,k)=>{const y=TOP+it.l*LH,mid=y+LH/2;let s='';
+  if(it.ty==='tick')s=`<line x1="${X(it.a)}" x2="${X(it.a)}" y1="${y+8}" y2="${y+LH-8}" stroke="${it.c}" stroke-width="3" stroke-linecap="round"/><circle cx="${X(it.a)}" cy="${mid}" r="4.5" fill="${it.c}"/>`;
+  else if(it.ty==='band')s=`<rect x="${X(it.a)}" y="${mid-6}" width="${Math.max(10,X(it.b)-X(it.a))}" height="12" rx="6" fill="${it.c}" fill-opacity=".55"/>`;
+  else if(it.ty==='dband')s=`<rect x="${X(it.a)}" y="${mid-9}" width="${X(it.b)-X(it.a)}" height="18" rx="8" fill="${it.c}" fill-opacity=".12" stroke="${it.c}" stroke-dasharray="4 4"/>`;
+  else if(it.ty==='pulse'){const n=Math.round((X(it.b)-X(it.a))/5);for(let j=0;j<n;j++){const x=X(it.a)+j*5;s+=`<line x1="${x}" x2="${x}" y1="${mid-5}" y2="${mid+5}" stroke="${it.c}" stroke-opacity=".45"/>`}}
+  else{const step=it.ty==='ok'?(it.b-it.a)/90:(it.b-it.a)/85;for(let m=it.a;m<=it.b;m+=step){const x=X(m);s+=`<rect x="${x-1}" y="${mid-7}" width="2" height="14" fill="${it.c}"/>`}}
+  h+=`<g class="tp-it" id="tpi${k}">${s}</g>`});
+ h+=`<line id="tpHead" y1="${TOP-6}" y2="${H}" stroke="#ff4650" stroke-width="2"/>`;
+ svg.innerHTML=h;paint();
+}
+function fmt(m){const d=new Date(m);return d.toUTCString().slice(5,11)+' '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')+' UTC'}
+let lastK=-1;
+function paint(){
+ const hd=g('tpHead');if(hd){hd.setAttribute('x1',X(now));hd.setAttribute('x2',X(now))}
+ I.forEach((it,k)=>{const el=g('tpi'+k);if(el)el.style.opacity=it.a<=now?1:.15});
+ g('tpClk').textContent=fmt(now);g('tpScrub').value=Math.round((now-T0)/(T1-T0)*1000);
+ let k=-1;I.forEach((it,j)=>{if(it.a<=now&&(k<0||it.a>=I[k].a))k=j});
+ if(k!==lastK){lastK=k;const c=g('tpCap');if(k<0){c.innerHTML='<b>Before the intrusion</b>Press Play to run the tape from 31 October 12:00 UTC.'}else{const it=I[k];c.style.borderLeftColor=it.c;c.innerHTML='<b></b><span></span>';c.querySelector('b').textContent=L[it.l][0]+' · '+fmt(it.a);if(it.inf)c.querySelector('b').insertAdjacentHTML('beforeend','<em>INFERRED</em>');c.querySelector('span').textContent=it.x}}
+}
+function stop(){clearInterval(timer);timer=null;g('tpPlay').textContent='Play';g('tpPlay').classList.remove('on')}
+function play(){if(timer){stop();return}if(now>=T1)now=T0;g('tpPlay').textContent='Pause';g('tpPlay').classList.add('on');const st=(T1-T0)/(RM?30:700);timer=setInterval(()=>{now=Math.min(T1,now+st);paint();if(now>=T1)stop()},RM?800:50)}
+g('tpPlay').onclick=play;
+g('tpScrub').oninput=e=>{stop();now=T0+(T1-T0)*e.target.value/1000;paint()};
+svg.addEventListener('click',e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width;if(x<LW)return;stop();now=T0+(x-LW)/(W-LW-10)*(T1-T0);paint()});
+const ro=new ResizeObserver(()=>draw());ro.observe(svg);
+draw();
+const io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!RM&&now===T0){play();io.disconnect()}},{threshold:.3});io.observe(svg);
+}
+</script>
+</body>
+</html>
