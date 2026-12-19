@@ -608,7 +608,7 @@ function place(){
 if(!$('cpr'))return;
 const x=X(cur),t=tx(),wide=W>=700;
 $('cpr').setAttribute('width',x);
-$('cur').setAttribute('x1',x);$('cur').setAttribute('x2',x);{const tr=$('trail');if(tr){const w=Math.min(90,Math.max(0,x-pad.l));tr.setAttribute('x',x-w);tr.setAttribute('width',w)}}if(FX){const pc=FX.pc==null?cur:FX.pc;FX.pc=cur;if(cur>pc+1e-4&&cur-pc<3){if(nmOn)REL.forEach((r,i)=>{if(pc<r&&cur>=r)fxModel(r)});if(pc<ST[2]&&cur>=ST[2])fxNow()}}
+$('cur').setAttribute('x1',x);$('cur').setAttribute('x2',x);{const tr=$('trail');if(tr){const w=Math.min(90,Math.max(0,x-pad.l));tr.setAttribute('x',x-w);tr.setAttribute('width',w)}}if(FX){const pc=FX.pc==null?cur:FX.pc;FX.pc=cur;if(cur>pc+1e-4&&cur-pc<3){if(nmOn)REL.forEach((r,i)=>{if(pc<r&&cur>=r)fxModel(r)});if(pc<ST[2]&&cur>=ST[2])fxNow()}}try{nvModelSync()}catch(_){}
 for(const k of(showX?['r','b','p','e','x']:['r','b','p'])){const c=$('d'+k);c.setAttribute('cx',x);c.setAttribute('cy',Y(F[k](cur)))}
 svg.querySelectorAll('.mk').forEach(c=>c.setAttribute('opacity',+c.dataset.t<=cur+.001?1:.3));svg.querySelectorAll('.rel').forEach(c=>c.setAttribute('opacity',+c.dataset.t<=cur+.001?1:.4));
 let act=-1;MSX.forEach((m,i)=>{if(Math.abs(m.t-cur)<.02)act=i});
@@ -693,11 +693,12 @@ anim=requestAnimationFrame(tick);snap();
 var FX={pc:null,pi:null};
 function flipT(el,v){if(!el)return;if(el.textContent!==v){const had=el.textContent!=='';el.textContent=v;if(had&&!reduce){el.classList.remove('flip');void el.offsetWidth;el.classList.add('flip')}}}
 function nprog(d){const e=$('nprog');if(!e)return;e.style.transition='none';e.style.width='0';if(!d)return;void e.offsetWidth;e.style.transition=`width ${d}ms linear`;e.style.width='100%'}
-function fxModel(r){const L=$('fxl');if(!L||reduce)return;const d=document.createElement('i');d.className='fxbeam';d.style.left=X(r)+'px';d.style.top=pad.t+'px';d.style.height=(H-pad.t-pad.b)+'px';L.append(d);setTimeout(()=>d.remove(),1300);try{if(NV.fs)nvFlash()}catch(_){}}
+function fxModel(r){const L=$('fxl');if(!L||reduce)return;const d=document.createElement('i');d.className='fxbeam';d.style.left=X(r)+'px';d.style.top=pad.t+'px';d.style.height=(H-pad.t-pad.b)+'px';L.append(d);setTimeout(()=>d.remove(),1300)}
 function fxNow(){const L=$('fxl');if(!L||reduce)return;const d=document.createElement('i');d.className='fxrip';d.style.left=X(ST[2])+'px';d.style.top=Y(F.r(ST[2]))+'px';L.append(d);setTimeout(()=>d.remove(),1500)}
 function fxStep(){const mi=MSX.findIndex(m=>Math.abs(m.t-ST[step])<.02);svg.querySelectorAll('.mlab').forEach(l=>{l.classList.remove('pop');if(+l.dataset.i===mi&&!reduce){void l.getBoundingClientRect();l.classList.add('pop')}});const g=svg.querySelector('.mlab[data-i="3"]');if(g)g.classList.toggle('glow',step===ST.length-1&&(mode==='auto'||document.getElementById('stage').classList.contains('fs')||document.fullscreenElement===document.getElementById('stage')))}
 function fxRun(){const c=$('chap'),w=$('wipe'),t=tx();if(!c)return;$('chapK').textContent=`${t.run} ${pIdx+1} / ${PLAY.length}`;$('chapT').textContent=$('ctT').textContent;$('chapS').textContent=$('ctS').textContent;c.classList.remove('on');void c.offsetWidth;c.classList.add('on');clearTimeout(FX.ct);FX.ct=setTimeout(()=>c.classList.remove('on'),1700);if(w&&!reduce){w.style.left=pad.l+'px';w.classList.remove('go');void w.offsetWidth;w.classList.add('go')}}
 function fxPath(sk){setTimeout(()=>{const c=$('chap'),w=$('wipe'),t=tx();if(!c)return;const ex=[];if(ccOn)ex.push(t.cc);if(nmOn)ex.push(t.nmb||'');$('chapK').textContent=t.nowSh;$('chapT').textContent=$('ctT').textContent;$('chapS').textContent=sk?t[sk]:$('ctS').textContent;c.classList.remove('on');void c.offsetWidth;c.classList.add('on');clearTimeout(FX.ct);FX.ct=setTimeout(()=>c.classList.remove('on'),1700);if(w&&!reduce){w.style.left=pad.l+'px';w.classList.remove('go');void w.offsetWidth;w.classList.add('go')}},40)}
+function nvModelSync(){if(!NV.fs||NV.nm===false||!nmOn)return;const tg=1+REL.filter(r=>cur>=r).length;if(tg===NV.cap)return;if(tg>NV.cap){NV.cap=tg;NV.cap_k='cap2';nvBeam()}else{nvInit();if(tg>1){NV.cap=tg;NV.cells.forEach(col=>col.forEach(c=>{if(c.st==='hidden'&&c.d<=nvV()){c.st='found';c.fc=NV.cyc}}))}nvDraw()}}
 function nvFlash(){if(NV.real)return;NV.real=true;cancelAnimationFrame(NV.fa);const t0=performance.now(),dur=900;const f=now=>{const k=Math.min(1,(now-t0)/dur);NV.beam=k;nvDraw();if(k<1)NV.fa=requestAnimationFrame(f);else{NV.beam=-1;NV.real=false;nvDraw()}};NV.fa=requestAnimationFrame(f)}
 function relStop(i){i=i||0;relIdx=i;if(i===0)relDone=true;else relDone2=true;relActive=true;nbox(true);if(playing&&mode==='auto')nprog(2600+600);cancelAnimationFrame(anim);const a=cur,b=REL[i]+BW,dur=reduce?0:1100,t0=performance.now();
 const tick=now=>{const k=dur?Math.min(1,(now-t0)/dur):1;cur=a+(b-a)*(k<.5?2*k*k:1-((-2*k+2)**2)/2);place();if(k<1)anim=requestAnimationFrame(tick);else if(playing&&mode==='auto'){relTimer=setTimeout(()=>{if(!(playing&&mode==='auto')){relActive=false;return}if(i===0){relActive=false;go(5)}else if(i===1)relStop(2);else{relActive=false;go(7)}},2600)}};anim=requestAnimationFrame(tick)}
@@ -762,7 +763,7 @@ function nvStep(){NV.cyc++;const k=NV.cyc%4;
 if(k===1){if(!NV.inc)nvNew();NV.cap_k='cap1'}
 else if(k===2){if(NV.inc){NV.inc.forEach(c=>{if(c.st==='caught')c.st='clean'});NV.cells.push(NV.inc);NV.inc=null;if(NV.cells.length>NV.COLS)NV.cells.shift()}nvPatch();nvNew();NV.cap_k='cap3'}
 else if(k===3){nvPatch()}
-else{if(NV.nm===false){nvPatch();NV.cap_k='cap3';nvHist();nvDraw();return}if(NV.cap>=5){nvInit();return}NV.cap++;NV.cap_k='cap2';nvBeam();return}
+else{if(NV.nm===false||NV.fs){nvPatch();NV.cap_k='cap3';nvHist();nvDraw();return}if(NV.cap>=5){nvInit();return}NV.cap++;NV.cap_k='cap2';nvBeam();return}
 nvHist();nvDraw()}
 function nvHist(){let f=0;NV.cells.forEach(col=>col.forEach(c=>{if(c.st==='found')f++}));NV.hist.push(f);if(NV.hist.length>40)NV.hist.shift()}
 function nvDraw(){const sv=document.getElementById('nv');if(!sv)return;const t=tx(),W2=NV.fs?1000:(sv.clientWidth||900),gb=Math.min(130,Math.max(64,W2*.12)),arw=W2<500?24:40,pad=W2<500?8:14,s=Math.max(8,Math.min(NV.fs?19:34,Math.floor((W2-gb-arw-pad*2)/NV.COLS))),gw=Math.max(s+pad*2,gb),bx=gw+arw,bw=NV.COLS*s+pad*2,H2=NV.ROWS*s+pad*2,gx=(gw-s)/2;
