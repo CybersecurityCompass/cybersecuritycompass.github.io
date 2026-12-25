@@ -20,6 +20,13 @@ button,input,select{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16p
 button:hover{border-color:var(--red2)}:focus-visible{outline:2px solid var(--red2);outline-offset:2px}button.on{background:var(--red);border-color:var(--red)}
 .row{display:flex;gap:8px;flex-wrap:wrap}.box{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:20px}.scroll{overflow-x:auto}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start;margin-top:26px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}section{padding:52px 0}}
+.pl{display:inline-block;font-size:14px;font-weight:600;line-height:1.35;border-radius:12px;padding:4px 11px;border:1px solid;color:var(--p);border-color:color-mix(in srgb,var(--p) 50%,transparent);background:color-mix(in srgb,var(--p) 14%,transparent)}
+.pr1{--p:#ff7a82}.pg{--p:#4fd6b3}.pa{--p:#f2b33d}.pb1{--p:#6cc4ff}
+.gr{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:12px;margin:16px 0}.gr>div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}.gr h4{margin:0 0 10px;font:700 17px/1.25 Inter,sans-serif}.gr p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.gr .ln{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;font-size:15px;line-height:1.4;margin-top:9px;color:var(--mute)}.gr .ln i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 13px Inter,sans-serif;color:#0a0a0c;background:var(--p)}.gr .ln+.ln{color:var(--ink)}
+.gr .ic{width:40px;height:40px;border-radius:11px;padding:9px;background:color-mix(in srgb,var(--p) 16%,transparent);stroke:var(--p);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;margin-bottom:12px}
+.lgd{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+@media(max-width:900px){.gr{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.gr{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -210,13 +217,14 @@ dl.fa{margin:0}.fa dt{font-weight:700;margin-top:14px}.fa dd{margin:2px 0 0;colo
 <h3 style="margin-top:26px">What the design suggests</h3>
 <div class="cl"><div style="--d:0s"><b>It opens for only one file</b><p>Controlled access for its owner, not a tool for anyone to use.</p></div><div style="--d:2s"><b>It hides from the log</b><p>Someone expected administrators to look, and planned for it.</p></div><div style="--d:4s"><b>It needs local access</b><p>A second step after getting in, not a way in.</p></div><div style="--d:6s"><b>It sits in a small package that others inherit</b><p>Patience and broad reach, with targets possibly chosen later.</p></div></div>
 <h3>Who it could fit</h3>
-<table class="stack"><thead><tr><th>Possible actor</th><th>What fits</th><th>What is missing</th></tr></thead><tbody><tr><td><b>Espionage group</b></td><td>Patience, stealth and selective use.</td><td>No known victim, target or infrastructure.</td></tr><tr><td><b>Organized criminal group</b></td><td>Root access supports theft or extortion after entry.</td><td>A year of waiting with no known profit is unusual.</td></tr><tr><td><b>Access broker</b></td><td>A locked backdoor could be sold or rented to chosen buyers.</td><td>No sale or offer has been reported.</td></tr><tr><td><b>Researcher testing the process</b></td><td>It would expose a real weakness in package review.</td><td>Nobody has come forward, and it stayed hidden for a year.</td></tr></tbody></table>
+<div class="gr" style="--n:4"><div><h4>Espionage group</h4><span class="pl pg">What fits</span><p>Patience, stealth and selective use.</p><span class="pl pa" style="margin-top:14px">What is missing</span><p>No known victim, target or infrastructure.</p></div><div><h4>Organized criminal group</h4><span class="pl pg">What fits</span><p>Root access supports theft or extortion after entry.</p><span class="pl pa" style="margin-top:14px">What is missing</span><p>A year of waiting with no known profit is unusual.</p></div><div><h4>Access broker</h4><span class="pl pg">What fits</span><p>A locked backdoor could be sold or rented to chosen buyers.</p><span class="pl pa" style="margin-top:14px">What is missing</span><p>No sale or offer has been reported.</p></div><div><h4>Researcher testing the process</h4><span class="pl pg">What fits</span><p>It would expose a real weakness in package review.</p><span class="pl pa" style="margin-top:14px">What is missing</span><p>Nobody has come forward, and it stayed hidden for a year.</p></div></div>
 <p class="note">Inference from the design, not attribution. Nothing public favors one of these over the others.</p>
 <div class="two"><p><b>What could answer it:</b> the original file, a review of everything else the account touched, and a confirmed victim.</p><p><b>The better question for a CISO:</b> "Would we be a target worth using this on?" The answer decides how far back, and how deep, to hunt.</p></div>
 </div></section>
 
 <style>
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:11px 12px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600;font-size:14px}
+.sb{color:var(--mute);font-size:14px;margin-top:5px}
 .vr{margin-top:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--line);min-height:104px}.vr.b{border-color:var(--red2);background:#22151a}.vr.g{border-color:var(--ok);background:#10211d}.vr.w{border-color:var(--warn);background:#231d10}.vr b{display:block;font-size:17px}
 pre{background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 8px;overflow-x:auto;font:14px/1.6 "JetBrains Mono",monospace}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0 3px 8em}.stack td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-8em;color:var(--mute)}.stack tr{border-bottom:1px solid var(--line)}}
@@ -238,7 +246,7 @@ pre{background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:1
 </div></section>
 
 <style>
-.vt{margin:24px 0 16px}.sc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:26px}.scv{background:#0d0d10;border:1px solid var(--line);border-radius:16px;padding:10px;align-self:start}
+.vt{margin:24px 0 14px}.scg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:14px}.scg i{height:5px;border-radius:5px;background:#26262d;overflow:hidden}.scg i::after{content:"";display:block;height:100%;background:var(--red2);transform:scaleX(var(--w,0));transform-origin:left;transition:transform .5s}.sc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:26px}.scv{background:#0d0d10;border:1px solid var(--line);border-radius:16px;padding:10px;align-self:start}
 .sc ol{list-style:none;margin:16px 0;padding:0}.sc li{padding:10px 0 10px 40px;position:relative;border-bottom:1px solid var(--line);color:var(--mute);font-size:15px;cursor:pointer}.sc li b{display:block;color:var(--ink);font-size:16px}.sc li::before{content:attr(data-n);position:absolute;left:0;top:11px;width:27px;height:27px;border-radius:50%;border:2px solid #4a4a55;display:grid;place-items:center;font-weight:700;font-size:13px;color:var(--ink);transition:background .3s,border-color .3s}
 .sc li.in::before{background:var(--red);border-color:var(--red)}.sc li.def.in::before{background:var(--ok);border-color:var(--ok);color:#06231b}.sc li.cur{background:linear-gradient(90deg,transparent,rgba(255,90,99,.10))}.sc li.def.cur{background:linear-gradient(90deg,transparent,rgba(47,191,155,.12))}
 .bdg{display:inline-block;font-size:14px;font-weight:600;border:1px solid var(--warn);color:var(--warn);border-radius:12px;padding:5px 12px}
@@ -250,10 +258,11 @@ pre{background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:1
 <h2>Seven ways it could play out</h2>
 <p class="lede">The gate is the same everywhere. What changes is what sits behind it once something runs as root. Each scenario starts from a condition the attacker must already meet.</p>
 <div class="row vt" id="vt"></div>
-<div class="box">
+<div class="scg" id="scG" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="box" id="scBox">
 <div class="sc">
 <div class="scv"><svg id="scs" viewBox="0 0 400 348" role="img" aria-label="Animated scenario diagram"></svg></div>
-<div><h3 id="scT" style="font-size:24px"></h3><span class="bdg" id="scB"></span><ol id="scL"></ol>
+<div><h3 id="scT" style="font-size:24px"></h3><div id="scBw"><span class="bdg" id="scB"></span></div><ol id="scL"></ol>
 <div class="row"><button id="scP">Pause</button><button id="scN">Next step</button><button id="scR">Replay</button></div></div>
 </div>
 <div class="hu"><div><h3>Hunt for</h3><p id="scH"></p></div><div><h3>Why it matters</h3><p id="scW"></p></div></div>
@@ -281,7 +290,8 @@ pre{background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:1
 <div><svg viewBox="0 0 120 84"><rect x="6" y="6" width="58" height="72" rx="6" fill="#231d10" stroke="#f2b33d" stroke-width="2"/><path d="M18 26h34M18 40h34M18 54h22" stroke="#f2b33d" stroke-width="3"/><rect class="pulse" x="70" y="30" width="44" height="48" rx="6" fill="none" stroke="#f2b33d" stroke-width="2" stroke-dasharray="4 4"/></svg><h3>After it runs</h3><p>Researchers saw the file change after activation: it grows, and its opening bytes can be overwritten. Size and hash searches may miss it. Mail headers inside such a file are a better lead.</p></div>
 <div><svg viewBox="0 0 120 84"><rect class="pulse" x="6" y="6" width="58" height="72" rx="6" fill="none" stroke="#5a5a66" stroke-width="2" stroke-dasharray="4 5"/></svg><h3>Later</h3><p>The file may simply be deleted. Its absence does not exclude exploitation.</p></div>
 </div>
-<table class="stack"><thead><tr><th>Telemetry</th><th>What to look for</th></tr></thead><tbody id="tt"></tbody></table>
+<h3 style="margin-top:34px">What to look for</h3>
+<div class="gr" id="tt"></div>
 </div></section>
 
 <style>
@@ -307,10 +317,12 @@ footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--mute);fo
 <section id="controls"><div class="wrap">
 <h2>The usual controls passed it, and the backdoor arrived signed</h2>
 <p class="lede">Nobody had to break into a build server or steal a signing key. The malicious code came in through development and maintenance, which makes package maintenance an attack surface in its own right.</p>
-<table class="stack"><thead><tr><th>Control</th><th>What it gives you</th><th>What it missed here</th></tr></thead><tbody id="ct"></tbody></table>
+<div class="lgd"><span class="pl pg">What it gives you</span><span class="pl pr1">What it missed here</span></div>
+<div class="gr" id="ct"></div>
 <p style="margin-top:22px">An SBOM can answer "do we have anacron?". It cannot answer "was our copy backdoored, and did it run?". A mature program needs component visibility, component integrity and runtime assurance together.</p>
 <h3 style="margin-top:40px">Is this another XZ Utils? In strategy yes, in technique no</h3><p>XZ Utils (CVE-2024-3094) was the 2024 case of malicious code entering through trusted open-source maintenance.</p>
-<table class="stack"><thead><tr><th>Question</th><th>XZ Utils</th><th>anacron</th></tr></thead><tbody id="xt"></tbody></table>
+<div class="vs" id="xt"></div>
+<p class="note">Color shows the defender's view: red is worse, amber is in between, green is better, blue is context.</p>
 </div></section>
 
 <footer><div class="wrap">
@@ -328,6 +340,11 @@ footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--mute);fo
 <script>
 /* Translations: [English, Spanish, Portuguese]. TP holds the two-line labels in the scenario diagrams. */
 const TR=[
+["Installed by default. Fix pending", "Instalado por defecto. Corrección pendiente", "Instalado por padrão. Correção pendente"],
+["Not listed by default", "No aparece por defecto", "Não aparece por padrão"],
+["Fix", "Corrección", "Correção"],
+["Earlier installs need the update", "Las instalaciones previas necesitan la actualización", "Instalações anteriores precisam da atualização"],
+["Color shows the defender's view: red is worse, amber is in between, green is better, blue is context.", "El color refleja la visión del defensor: rojo es peor, ámbar es intermedio, verde es mejor, azul es contexto.", "A cor reflete a visão do defensor: vermelho é pior, âmbar é intermediário, verde é melhor, azul é contexto."],
 ["Who and why", "Quién y por qué", "Quem e por quê"],
 ["It opens for only one file", "Se abre con un solo archivo", "Abre com um único arquivo"],
 ["Controlled access for its owner, not a tool for anyone to use.", "Acceso controlado para su dueño, no una herramienta para cualquiera.", "Acesso controlado para o dono, não uma ferramenta para qualquer um."],
@@ -1022,7 +1039,7 @@ if(!RM)new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){o.disconnect()
 
 /* what */
 $('#cx').innerHTML=[['Remote accessibility','Relatively low',25],['Ease of opportunistic use','Relatively low',25],['Supply chain reach','High',75],['Privilege impact','Very high',95],['Stealth and detection difficulty','Very high',95],['Uncertainty about past compromise','Very high',95],['Impact on high-value assets','Very high',95]].map(x=>`<div><span>${x[0]}<em>${x[1]}</em></span><i><u style="width:${x[2]}%"></u></i></div>`).join('');
-$('#ku').innerHTML=[['Does the mechanism work?','ok','Demonstrated in a lab'],['Is a fixed package available?','ok','Yes, from Debian'],['What does the real payload do?','red','Unknown'],['Was it a first-stage loader?','warn','Suspected'],['Was it used on victims?','red','Unknown'],['Was it a targeted operation?','warn','Plausible, unconfirmed'],['Who is behind it?','red','Not established'],['Are there other malicious changes?','warn','Needs investigation']].map(x=>`<li>${x[0]}<b class="${x[1]}">${x[2]}</b></li>`).join('');
+$('#ku').innerHTML=[['Does the mechanism work?','ok','Demonstrated in a lab'],['Is a fixed package available?','ok','Yes, from Debian'],['What does the real payload do?','red','Unknown'],['Was it a first-stage loader?','warn','Suspected'],['Was it used on victims?','red','Unknown'],['Was it a targeted operation?','warn','Plausible, unconfirmed'],['Who is behind it?','red','Not established'],['Are there other malicious changes?','warn','Needs investigation']].map(x=>`<li>${x[0]}<b><span class="pl ${{ok:'pg',red:'pr1',warn:'pa'}[x[1]]}">${x[2]}</span></b></li>`).join('');
 
 /* fingerprint */
 const TARGET='d7f2db3b224f3a5fe4365534d3c64bbf893f5329beabd698d3c65fb93964d01d';let hq=0;
@@ -1059,22 +1076,23 @@ const SC=[
 const W={'a-c':'M95 66V96H170V116','b-c':'M305 66V96H230V116','c-d':'M200 160V184'};
 const EW=['M200 230V262H70V288','M200 230V288','M200 230V262H330V288'];
 const node=(id,x,y,w,h,t0)=>{const t=pair(t0);return `<g class="n" id="s-${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>${t[1]?`<text x="${x+w/2}" y="${y+h/2-3}">${t[0]}</text><text x="${x+w/2}" y="${y+h/2+14}" class="${h>45&&w>130?'s':''}">${t[1]}</text>`:`<text x="${x+w/2}" y="${y+h/2+5}">${t[0]}</text>`}</g>`};
-let si=0,sk=0,sOn=!RM,st=0;
+let sV=false,si=0,sk=0,sOn=!RM,st=0;
 function step(k){sk=k;const x=SC[si],def=k===4,on=new Set();x.s.slice(0,k+1).forEach(s=>s[2].forEach(z=>on.add(z)));
  $$('#scs .n').forEach(e=>e.classList.toggle('lit',on.has(e.id.slice(2))));$$('#scs .wire').forEach(e=>e.classList.toggle('lit',on.has(e.dataset.w)&&!(def&&e.dataset.w==='d-e')));
  if(def)E.forEach(e=>$('#s-'+e).classList.remove('lit'));$('#shield').classList.toggle('on',def);
  $$('#scL li').forEach((l,i)=>{l.classList.toggle('in',i<=k);l.classList.toggle('cur',i===k)});
- clearTimeout(st);if(sOn&&k<4)st=setTimeout(()=>step(k+1),3600)}
+ $$('#scG i').forEach((e,i)=>e.style.setProperty('--w',i<si?1:i===si?(k+1)/5:0));
+ clearTimeout(st);if(sOn&&sV)st=setTimeout(()=>k<4?step(k+1):scen((si+1)%SC.length),k<4?3600:5600)}
 const scList=x=>x.s.map((s,i)=>`<li data-n="${i+1}" class="${i===4?'def':''}"><b>${s[0]}</b>${s[1]}</li>`).join('');
 function scen(i){si=i;const x=SC[i],n=x.n;mark('#vt',i);$('#scT').textContent=x.v;$('#scB').textContent=x.b;$('#scH').textContent=x.h;$('#scW').textContent=x.w;$('#scL').innerHTML=scList(x);
  $('#scs').innerHTML=Object.entries(W).map(([k,d])=>`<path class="wire" data-w="${k}" d="${d}"/>`).join('')+EW.map(d=>`<path class="wire" data-w="d-e" d="${d}"/>`).join('')+'<g class="dots"></g>'+node(A,10,18,170,48,n[0])+node(B,220,18,170,48,n[1])+node(C,105,116,190,44,n[2])+node(D,105,184,190,46,n[3])+node('e1',10,288,120,50,n[4])+node('e2',140,288,120,50,n[5])+node('e3',270,288,120,50,n[6])+`<g id="shield"><rect x="10" y="241" width="380" height="32" rx="16" fill="#10211d" stroke="#2fbf9b" stroke-width="2"/><text x="200" y="262" text-anchor="middle" fill="#7fe3c9" style="font:700 13.5px Inter,sans-serif">Defender breaks the path</text></g>`;
  step(RM?4:0)}
 btns('#vt',SC.map(x=>x.v),scen);
 const sBtn=()=>$('#scP').textContent=sOn?'Pause':'Play';
-$('#scP').onclick=()=>{sOn=!sOn;sBtn();step(sOn&&sk===4?0:sk)};$('#scN').onclick=()=>{sOn=false;sBtn();step((sk+1)%5)};$('#scR').onclick=()=>{sOn=true;sBtn();step(0)};
+$('#scP').onclick=()=>{sOn=!sOn;sBtn();step(sk)};$('#scN').onclick=()=>{sOn=false;sBtn();sk<4?step(sk+1):scen((si+1)%SC.length)};$('#scR').onclick=()=>{sOn=true;sBtn();step(0)};
 $('#scL').onclick=e=>{const l=e.target.closest('li');if(l){sOn=false;sBtn();step(+l.dataset.n-1)}};
 sBtn();scen(0);runDots($('#scs'));
-new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){o.disconnect();if(sOn)step(0)}},{threshold:.4}).observe($('#scs'));
+const scIO=new IntersectionObserver(es=>{const v=es[es.length-1].isIntersecting;if(v!==sV){sV=v;step(sk)}},{threshold:.05});scIO.observe($('#scBox'));
 
 
 /* timeline */
@@ -1111,8 +1129,8 @@ $('#ev').onclick=e=>{const l=e.target.closest('.e');if(l){tU=1;tOn=false;tlShow(
 if(RM)tlShow(TE.length-1);else{const o=tOn;tOn=false;tlShow(0);new IntersectionObserver((es,ob)=>{if(es[0].isIntersecting){ob.disconnect();if(!tU){tOn=o;tlShow(0)}}},{threshold:.2}).observe($('#ev'))}
 
 /* scope */
-const bad='<b class="red">Affected</b>',good='<b class="ok">Not affected</b>',fx='<b class="ok">Fixed</b>';
-rows('#dt',[['Ubuntu 26.10 Desktop','<code>2.3-50ubuntu1</code>',bad+', installed by default. Fix pending'],['Ubuntu 26.10 Server','Same archive','<b class="warn">Verify</b>, not listed by default'],['Ubuntu 27.04 (dev)','<code>2.3-50ubuntu1</code>',bad+'. Fix <code>2.3-53.1ubuntu1</code> uploaded, still moving through testing'],['Ubuntu 26.04 and 24.04 LTS','Before 2.3-46',good],['Kali rolling','<code>2.3-53</code>',bad+'. Fix <code>2.3-53.1</code> reported on 25 December, but reports differ on whether updates offer it yet. <b class="warn">Verify</b>'],['Raspbian testing','<code>2.3-53</code>',bad],['Debian testing and unstable','<code>2.3-53.1</code>',fx+'. Earlier installs need the update'],['Debian 13 and 12','<code>2.3-43</code>, <code>2.3-36</code>',good]]);
+const pl=(c,t)=>`<span class="pl ${c}">${t}</span>`,bad=pl('pr1','Affected'),good=pl('pg','Not affected'),fx=pl('pg','Fixed'),vf=pl('pa','Verify'),sub=t=>`<div class="sb">${t}</div>`;
+rows('#dt',[['Ubuntu 26.10 Desktop','<code>2.3-50ubuntu1</code>',bad+sub('Installed by default. Fix pending')],['Ubuntu 26.10 Server','Same archive',vf+sub('Not listed by default')],['Ubuntu 27.04 (dev)','<code>2.3-50ubuntu1</code>',bad+sub('Fix <code>2.3-53.1ubuntu1</code> uploaded, still moving through testing')],['Ubuntu 26.04 and 24.04 LTS','Before 2.3-46',good],['Kali rolling','<code>2.3-53</code>',bad+' '+vf+sub('Fix <code>2.3-53.1</code> reported on 25 December, but reports differ on whether updates offer it yet.')],['Raspbian testing','<code>2.3-53</code>',bad],['Debian testing and unstable','<code>2.3-53.1</code>',fx+sub('Earlier installs need the update')],['Debian 13 and 12','<code>2.3-43</code>, <code>2.3-36</code>',good]]);
 function ver(){const v=$('#ver').value.trim(),m=v.match(/^(?:1:)?2\.3-(\d+)(.*)$/),e=$('#vr');let r;
  if(!m)r=['w','Not recognized','Enter the full package version, for example 2.3-53.1. If the command shows "(none)", anacron is not installed.'];
  else{const n=+m[1],x=m[2];
@@ -1124,13 +1142,15 @@ function ver(){const v=$('#ver').value.trim(),m=v.match(/^(?:1:)?2\.3-(\d+)(.*)$
 const VQ=['2.3-43','2.3-53','2.3-53.1','2.3-50ubuntu1.1'];btns('#vq',VQ,i=>{$('#ver').value=VQ[i];ver()});$('#ver').oninput=ver;ver();
 $('#cpy').onclick=async()=>{const b=$('#cpy');try{await navigator.clipboard.writeText('apt-cache policy anacron');b.textContent='Copied'}catch(e){b.textContent='Select and copy it above'}setTimeout(()=>b.textContent='Copy command',1800)};
 
-rows('#tt',[['Endpoint processes and Linux audit','Unexpected root execution tied to anacron, privileged processes with no administrator behind them'],['File activity','Unusual creation, change or deletion of anacron temporary files'],['EDR behavior','Unexpected child processes and post-exploitation patterns'],['Network','New outbound connections from affected machines'],['Identity','Unusual privileged sign-ins or credential use'],['Package history','When an affected version was installed, which sets the period to investigate']]);
+const IC=[['pr1','<path d="M3 5h18v11H3zM8 20h8M12 16v4M7 9l2 2-2 2"/>'],['pa','<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h4"/>'],['pr1','<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4"/>'],['pb1','<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5M12 12l6 5"/>'],['pa','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'],['pg','<path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9"/>']];
+$('#tt').innerHTML=[['Endpoint processes and Linux audit','Unexpected root execution tied to anacron, privileged processes with no administrator behind them'],['File activity','Unusual creation, change or deletion of anacron temporary files'],['EDR behavior','Unexpected child processes and post-exploitation patterns'],['Network','New outbound connections from affected machines'],['Identity','Unusual privileged sign-ins or credential use'],['Package history','When an affected version was installed, which sets the period to investigate']].map((x,i)=>`<div class="${IC[i][0]}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[i][1]}</svg><h4>${x[0]}</h4><p>${x[1]}</p></div>`).join('');
 
 /* priority */
 $('#pr').innerHTML=[['warn','Moderate','Isolated test machine','No valuable credentials and few ways in. Update it, and rebuild it if in doubt.'],['red','Act first','Developer with production access','It reaches source code, cloud consoles and deployment. Preserve evidence if anything looks wrong.'],['red','Act first','Shared CI/CD runner','It runs other people\'s code by design, so a foothold is easier to get. Rebuild it from a clean image and review what it signed.']].map(x=>`<div><b class="${x[0]}">${x[1]}</b><h3 style="margin-top:6px">${x[2]}</h3><p>${x[3]}</p></div>`).join('');
 
-rows('#ct',[['Package signing','Proof of who shipped it','Signed software can contain malicious source'],['SBOM','A list of components','Says nothing about how a component behaves'],['Vulnerability scanning','Known issues','Nothing to match until disclosure'],['Reproducible builds','Consistent output','Reproduces malicious source just as faithfully'],['Code review','Human inspection','The logic was disguised as a useful feature'],['Repository security','Protected infrastructure','Does not remove contributor or insider risk'],['Version pinning','Stability','Can hold you on an affected version'],['EDR','Runtime visibility','Dormant code may do nothing to detect'],['Provenance attestation','Origin and build evidence','Does not prove good intent']]);
-rows('#xt',[['Intentional supply chain backdoor','Yes','Yes'],['Where it entered','The upstream open-source project','Debian\'s own package maintenance'],['Conditional activation','Yes','Yes, one exact file'],['Remote potential','Under specific conditions, through SSH','Not demonstrated'],['Local foothold needed','Not necessarily','Generally yes'],['Stable releases hit','Limited in known distributions','Debian stable not affected. Ubuntu 26.10 is'],['Payload understood','Analyzed in more depth','Unknown']]);
+$('#ct').innerHTML=[['Package signing','Proof of who shipped it','Signed software can contain malicious source'],['SBOM','A list of components','Says nothing about how a component behaves'],['Vulnerability scanning','Known issues','Nothing to match until disclosure'],['Reproducible builds','Consistent output','Reproduces malicious source just as faithfully'],['Code review','Human inspection','The logic was disguised as a useful feature'],['Repository security','Protected infrastructure','Does not remove contributor or insider risk'],['Version pinning','Stability','Can hold you on an affected version'],['EDR','Runtime visibility','Dormant code may do nothing to detect'],['Provenance attestation','Origin and build evidence','Does not prove good intent']].map(x=>`<div><h4>${x[0]}</h4><div class="ln pg"><i aria-hidden="true">✓</i><span>${x[1]}</span></div><div class="ln pr1"><i aria-hidden="true">✕</i><span>${x[2]}</span></div></div>`).join('');
+const XC=[['pr1','pr1'],['pb1','pb1'],['pa','pa'],['pr1','pg'],['pr1','pg'],['pa','pa'],['pg','pr1']];
+$('#xt').innerHTML='<div class="hd"><b></b><span>XZ Utils</span><span class="red">anacron</span></div>'+[['Intentional supply chain backdoor','Yes','Yes'],['Where it entered','The upstream open-source project','Debian\'s own package maintenance'],['Conditional activation','Yes','Yes, one exact file'],['Remote potential','Under specific conditions, through SSH','Not demonstrated'],['Local foothold needed','Not necessarily','Generally yes'],['Stable releases hit','Limited in known distributions','Debian stable not affected. Ubuntu 26.10 is'],['Payload understood','Analyzed in more depth','Unknown']].map((x,i)=>`<div><b>${x[0]}</b><span>${pl(XC[i][0],x[1])}</span><span>${pl(XC[i][1],x[2])}</span></div>`).join('');
 
 /* playbook */
 const P1=[['Inventory affected versions','Endpoints, virtual machines, developer and security workstations, CI/CD, golden images and third-party appliances.'],['Update, or remove the package','Use your distribution\'s trusted channel. Where no fix exists yet, consider <code>sudo apt remove anacron</code> after checking what depends on it.'],['Put sensitive systems first','Those with production, cloud, source code, signing or deployment access.'],['Preserve evidence','On high-value systems with credible signs of compromise, capture telemetry before changing anything.'],['Hunt retrospectively','Cover process, file, identity and network activity for the whole time the affected version was installed.']];
@@ -1141,7 +1161,7 @@ pb('#p1',P1,0);pb('#p2',P2,P1.length);const prog=()=>$('#prog').textContent=`${d
 $('#playbook').addEventListener('change',e=>{const i=+e.target.id.slice(2);e.target.checked?done.add(i):done.delete(i);try{localStorage.setItem('anacron-pb',JSON.stringify([...done]))}catch(x){}prog()});
 
 /* keep changing boxes from moving the page */
-const fits=()=>{const all=[...HWS(true),...HWS(false)];fit('#hwt',all.map(h=>h[0]));fit('#hwd',all.map(h=>h[1]));fit('#hwv',all.map(h=>h[3]));tlShow(ti);fit('#ado',HS.map(h=>h[2]));fit('#awhy',HS.map(h=>h[3]));fit('#scL',SC.map(scList));fit('#scH',SC.map(s=>s.h));fit('#scW',SC.map(s=>s.w));step(sk)};
+const fits=()=>{const all=[...HWS(true),...HWS(false)];fit('#hwt',all.map(h=>h[0]));fit('#hwd',all.map(h=>h[1]));fit('#hwv',all.map(h=>h[3]));tlShow(ti);fit('#ado',HS.map(h=>h[2]));fit('#awhy',HS.map(h=>h[3]));fit('#scL',SC.map(scList));fit('#scT',SC.map(x=>x.v));fit('#scBw',SC.map(x=>`<span class="bdg">${x.b}</span>`));fit('#scH',SC.map(s=>s.h));fit('#scW',SC.map(s=>s.w));step(sk)};
 
 const TITLE={en:'Anatomy of the anacron backdoor',es:'Anatomía del backdoor de anacron',pt:'Anatomia do backdoor do anacron'};
 function setLang(l,save){lang=l;if(save)try{localStorage.setItem('te-lang',l)}catch(e){}
