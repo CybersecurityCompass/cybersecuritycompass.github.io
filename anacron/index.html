@@ -1,1 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anatomy of the anacron backdoor</title>
+<meta name="claude:search" content="An animated, educational ThreatExplainer on CVE-2026-159651, the supply chain backdoor in Debian's anacron package. Readers learn what anacron is, see why this is not a standard vulnerability, watch the backdoor work step by step, try to match its fingerprint, step through seven possible exploitation scenarios including Kali Linux, play a timeline of the discovery and next steps, check a package version, and work through a defender playbook. Available in English, Spanish and Portuguese. Dark theme with red accents, like a threat briefing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0c;--bg2:#121216;--panel:#18181d;--line:#2b2b33;--ink:#f4f4f6;--mute:#a9a9b5;--red:#d71920;--red2:#ff5a63;--ok:#2fbf9b;--warn:#f2b33d}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.08;margin:0 0 .4em;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(28px,4.4vw,44px)}h3{font-size:20px;line-height:1.2}
+p{margin:0 0 1em;max-width:68ch}code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em;overflow-wrap:anywhere}
+section{padding:68px 0;border-top:1px solid var(--line)}.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.lede{color:var(--mute);font-size:17px}.red{color:var(--red2)}.ok{color:var(--ok)}.warn{color:var(--warn)}.note{font-size:14px;color:var(--mute);margin-top:14px}
+button,input,select{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}button{cursor:pointer}input{font-size:16px;font-weight:500;width:100%;border-radius:12px}
+button:hover{border-color:var(--red2)}:focus-visible{outline:2px solid var(--red2);outline-offset:2px}button.on{background:var(--red);border-color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.box{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:20px}.scroll{overflow-x:auto}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start;margin-top:26px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}section{padding:52px 0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
 
+<style>
+nav{position:sticky;top:0;z-index:5;background:rgba(10,10,12,.94);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:18px;align-items:center;height:60px}.brand{font:800 17px "Inter Tight",sans-serif;flex:none}.brand b{color:var(--red2)}
+nav .links{display:flex;gap:16px;overflow-x:auto;font-size:14px;flex:1}.sg{display:inline-flex;flex:none;background:#0d0d10;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}.sg button{min-height:38px;border:0;background:transparent;color:var(--mute);padding:0 11px;font-size:13px}.sg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}nav a{color:var(--mute);text-decoration:none;white-space:nowrap;flex:none;padding:12px 0}nav a:hover{color:var(--ink)}
+@media(max-width:900px){nav{position:static}}
+</style>
+<nav><div class="wrap"><div class="brand">Threat<b>Explainer</b></div>
+<div class="links"><a href="#what">The threat</a><a href="#anacron">What is anacron</a><a href="#how">How it works</a><a href="#year">Timeline</a><a href="#scope">Who is exposed</a><a href="#scenarios">Scenarios</a><a href="#priority">Priority</a><a href="#hunt">Hunting</a><a href="#playbook">Playbook</a><a href="#controls">Supply chain</a></div><div class="sg" id="lang" role="group" aria-label="Language"><button data-l="en" aria-pressed="true">EN</button><button data-l="es" aria-pressed="false">ES</button><button data-l="pt" aria-pressed="false">PT</button></div></div></nav>
+
+<style>
+.grad{background:linear-gradient(95deg,#ffb347 0%,#ff7a45 32%,#ff4650 66%,#d71920 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 24px rgba(255,122,69,.3))}
+.hero{padding:52px 0 60px;background:radial-gradient(700px 420px at 92% 0%,rgba(255,122,69,.16),transparent 60%),radial-gradient(900px 500px at 85% 20%,rgba(215,25,32,.22),transparent 60%),var(--bg)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}
+.hero h1{font-size:clamp(34px,5.2vw,54px)}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:var(--red2);border:1px solid rgba(255,90,99,.45);border-radius:999px;padding:0 14px;margin-bottom:18px}
+.tag{padding:5px 14px}.tag a{color:var(--red2);text-decoration:none;border-bottom:1px solid rgba(255,90,99,.6)}.tag a:hover{border-color:var(--red2)}
+.stt{font-weight:600;font-size:15px;color:var(--ink);margin-bottom:14px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.fig b{display:block;font:800 30px/1.2 "Inter Tight",sans-serif}.fig span{font-size:14px;color:var(--mute)}
+.art{background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:10px}.art svg,.scv svg{width:100%;height:auto;display:block}
+.n rect{fill:#1d1d23;stroke:#3a3a44;stroke-width:1.5;transition:fill .4s,stroke .4s}.n text{fill:#d5d5de;font:600 13.5px Inter,sans-serif;text-anchor:middle}.n .s{font-size:12px;font-weight:500;fill:#a9a9b5}
+.n.lit rect{fill:#24161a;stroke:var(--c,#ff5a63);stroke-width:2}.n.lit text{fill:#fff}
+.wire{stroke:#3a3a44;stroke-width:2;fill:none;transition:stroke .4s}.wire.lit{stroke:var(--c,#ff5a63);stroke-dasharray:6 6;animation:flow 1s linear infinite}@keyframes flow{to{stroke-dashoffset:-24}}
+.zl{fill:#a9a9b5;font:600 12.5px Inter,sans-serif}
+.aout{border-top:1px solid var(--line);margin-top:6px;padding:14px 8px 6px;--c:#36b3ff}
+.ahead{display:flex;gap:10px;align-items:center}.aph{font-size:13px;font-weight:700;color:#0a0a0c;background:var(--c);border-radius:999px;padding:4px 12px}.astep{margin-left:auto;font-size:13px;color:var(--mute)}
+.ado{font:700 clamp(17px,2vw,20px)/1.3 "Inter Tight",sans-serif;margin:12px 0 6px;color:var(--ink)}.awhy{font-size:15px;color:var(--mute);margin:0}
+.aseg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0 12px}.aseg div{font-size:13px;color:var(--mute);text-align:center}.aseg i{display:block;height:6px;border-radius:6px;background:#26262d;margin-bottom:5px;transition:background .4s}
+.aseg .on{color:var(--ink);font-weight:700}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero{padding-top:32px}}
+</style>
+<header class="hero"><div class="wrap">
+<div>
+<span class="tag"><a href="https://cybersecuritycompass.github.io/">Cybersecurity Compass</a> · <span>Supply chain backdoor</span></span>
+<h1>Anatomy of the <span class="grad">anacron</span> backdoor</h1>
+<p class="stt">CVE-2026-159651 · No known exploitation · Status as of 25 December 2026</p>
+<p class="lede">This is not a bug someone found. It is hidden code someone put into a trusted Debian package, which then reached Ubuntu 26.10, Kali and other systems through their normal repositories. It waits for one specific file, runs it as root, and leaves its own job out of the log.</p>
+<div class="figs">
+<div class="fig"><b>370 days</b><span>from the first affected package to the report to Debian</span></div>
+<div class="fig"><b>1 file</b><span>opens it, and its contents have not been made public</span></div>
+<div class="fig"><b>Root</b><span>is the privilege that file runs with</span></div>
+<div class="fig"><b>Unknown</b><span>whether it was ever used. No exploitation is publicly reported</span></div>
+</div>
+</div>
+<div class="art">
+<svg id="hero" viewBox="0 0 440 412" role="img" aria-label="Animated diagram: a code change enters a Debian package, spreads to downstream distributions, sits dormant in anacron, and runs as root only when a local file passes a hash gate">
+<text class="zl" x="20" y="20">Supply chain</text>
+<path class="wire" id="w1" d="M140 54H160"/><path class="wire" id="w2" d="M280 54H300"/><path class="wire" id="w3" d="M360 78V112"/><path class="wire" id="w4" d="M200 154V176H115V222"/>
+<rect x="14" y="190" width="412" height="214" rx="16" fill="none" stroke="#2b2b33" stroke-dasharray="4 6"/><text class="zl" x="146" y="210">Affected Linux machine</text>
+<path class="wire" id="w5" d="M115 268V306H124"/><path class="wire" id="w6" d="M325 268V306H316"/><path class="wire" id="w7" d="M220 328V350"/>
+<g class="dots"></g>
+<g class="n" id="h0"><rect x="20" y="32" width="120" height="46" rx="10"/><text x="80" y="51">Feature</text><text x="80" y="68">request</text></g>
+<g class="n" id="h1"><rect x="160" y="32" width="120" height="46" rx="10"/><text x="220" y="51">Code change</text><text x="220" y="68" class="s">backdoor inside</text></g>
+<g class="n" id="h2"><rect x="300" y="32" width="120" height="46" rx="10"/><text x="360" y="51">Debian</text><text x="360" y="68">package</text></g>
+<g class="n" id="h3"><rect x="20" y="112" width="400" height="42" rx="10"/><text x="220" y="138">Ubuntu 26.10 · Kali · Raspbian · others</text></g>
+<g class="n" id="h4"><rect x="34" y="222" width="162" height="46" rx="10"/><text x="115" y="241">anacron</text><text x="115" y="258" class="s">dormant, hidden job</text></g>
+<g class="n" id="h5"><rect x="244" y="222" width="162" height="46" rx="10"/><text x="325" y="241">File in /tmp</text><text x="325" y="258" class="s">exactly 4,096 bytes</text></g>
+<g class="n" id="h6"><rect x="124" y="284" width="192" height="44" rx="10"/><text x="220" y="311">SHA-256 gate</text></g>
+<g class="n" id="h7"><rect x="124" y="350" width="192" height="44" rx="10"/><text x="220" y="377">Runs as root, unlogged</text></g>
+</svg>
+<div class="aout" id="aout"><div class="ahead"><span class="aph" id="aph"></span><span class="astep" id="astep"></span></div><div class="ado" id="ado"></div><p class="awhy" id="awhy"></p><div class="aseg" id="aseg"></div></div>
+</div>
+</div></header>
+
+<style>
+.vs{display:grid;gap:0;margin-top:18px}.vs>div{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1fr) minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.vs b{font-size:14px;color:var(--mute);font-weight:600}.vs .hd{font:800 18px "Inter Tight",sans-serif}.vs .bk{color:#ffd0d3}
+.cx{display:grid;gap:14px;margin-top:6px}.cx div{display:grid;gap:5px}.cx span{display:flex;justify-content:space-between;gap:10px;font-size:15px}.cx em{font-style:normal;color:var(--mute);flex:none}.cx i{display:block;height:9px;border-radius:9px;background:#26262d;overflow:hidden}.cx i u{display:block;height:100%;border-radius:9px;background:var(--red2);transform-origin:left;animation:grow 1.1s ease both}@keyframes grow{from{transform:scaleX(0)}}
+.ku{list-style:none;margin:0;padding:0}.ku li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;font-size:15px}.ku li b{font-size:14px;max-width:11em;text-align:right}
+@media(max-width:600px){.vs>div{grid-template-columns:1fr 1fr}.vs b{grid-column:1/-1}.vs>div:first-child b{display:none}}
+</style>
+<section id="what"><div class="wrap">
+<h2>What we are dealing with is a planted capability, not a flaw</h2>
+<p class="lede">A standard vulnerability is a mistake, and the fix corrects it. Here the malicious function arrived dressed as a security improvement to the package, passed through normal maintenance, and was shipped with valid signatures. That changes every question a defender has to ask.</p>
+<div class="vs">
+<div class="hd"><b></b><span>Standard vulnerability</span><span class="red">anacron backdoor</span></div>
+<div><b>Origin</b><span>Unintended flaw</span><span class="bk">Deliberately added function</span></div>
+<div><b>Who can use it</b><span>Anyone who builds an exploit</span><span class="bk">Only whoever holds the matching file</span></div>
+<div><b>What researchers can reproduce</b><span>Usually the full exploit</span><span class="bk">The mechanism, with a harmless substitute in a modified test build. Not the real payload</span></div>
+<div><b>What the fix does</b><span>Corrects the defect</span><span class="bk">Removes the backdoor, but not anything it may have installed</span></div>
+<div><b>The key question</b><span>"Are we patched?"</span><span class="bk">"Are we patched, and did someone already use it?"</span></div>
+</div>
+<div class="two">
+<div class="box"><h3>Where the complexity sits</h3><div class="cx" id="cx"></div><p class="note">Analyst ratings for illustration, not measured scores. CVSS v3.1 rates the CVE 7.0 (High), which reflects how hard it is to trigger more than how hard it is to rule out.</p></div>
+<div class="box"><h3>What is known, and what is not</h3><ul class="ku" id="ku"></ul></div>
+</div>
+</div></section>
+
+<style>
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.wk div{border:1px solid var(--line);border-radius:10px;height:52px;display:grid;place-items:center;font-weight:700;font-size:14px;background:#1a1a20;color:var(--mute);transition:background .4s,border-color .4s,color .4s,transform .4s}.wk .d{height:auto;border:0;background:none;font-size:14px;padding:2px 0}.wk .d.cur{color:var(--ink)}
+.wk .on.go{background:#123049;border-color:#36b3ff;color:#c9e9ff}.wk .hit.go{background:#10211d;border-color:var(--ok);color:var(--ok);transform:translateY(-2px)}.wk .mis.go{background:#22151a;border-color:var(--red2);color:var(--red2)}
+.wl{font-weight:600;margin:16px 0 6px;font-size:15px}.wl span{font-weight:400;color:var(--mute)}
+dl.fa{margin:0}.fa dt{font-weight:700;margin-top:14px}.fa dd{margin:2px 0 0;color:var(--mute)}
+</style>
+<section id="anacron"><div class="wrap">
+<h2>What is anacron? The helper that catches up on missed chores</h2>
+<p class="lede">Linux systems do routine maintenance on a schedule: rotating logs, refreshing indexes, cleaning up. The classic scheduler, cron, runs a job at a set time, and if the computer is off at that moment the job is skipped. anacron fixes that. It asks a simpler question: "has this run today?" If not, it runs it.</p>
+<div class="two">
+<div class="box"><h3>One week on a laptop, with a job set for 3 a.m.</h3>
+<div class="wk" id="wkd"></div>
+<p class="wl">Laptop at 3 a.m. <span>left on only two nights</span></p><div class="wk" id="wk0"></div>
+<p class="wl">cron <span>runs only if the laptop is on at 3 a.m.</span></p><div class="wk" id="wk1"></div>
+<p class="wl">anacron <span>runs later the same day, once the laptop is on</span></p><div class="wk" id="wk2"></div>
+<p style="margin:16px 0" id="wkm" aria-live="polite"></p><button id="wkr">Replay the week</button></div>
+<div><h3>Why it makes such a good hiding place</h3>
+<dl class="fa"><dt>It runs with full privileges</dt><dd>System maintenance needs root, so anacron normally has it.</dd>
+<dt>It runs by itself, regularly</dt><dd>Recent Debian and Ubuntu packages wake it through a system timer. No user has to click anything.</dd>
+<dt>Nobody watches it</dt><dd>It is small, old and boring. A root process called anacron looks normal in any process list.</dd>
+<dt>It already handles temporary files and mail</dt><dd>When a job prints something, anacron mails the output to the administrator. The backdoor was tucked into that mail step.</dd>
+<dt>Few people maintain it</dt><dd>The original project is no longer maintained, so Debian carries its own version.</dd></dl>
+<p class="note">On a machine you manage, its job list is normally in <code>/etc/anacrontab</code> and its "last run" dates are in <code>/var/spool/anacron</code>. The backdoor's job appears in neither the list nor the log.</p></div>
+</div>
+</div></section>
+
+<style>
+.hw{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:26px;margin-top:20px}.hw svg{width:100%;height:auto;display:block}.hv{background:#0d0d10;border:1px solid var(--line);border-radius:16px;padding:8px;align-self:start}
+.cd{fill:#16161b;stroke:#3a3a44;stroke-width:1.5;transition:stroke .4s,fill .4s}.lit .cd{stroke:var(--c,#ff5a63);stroke-width:2}.ct{fill:#d5d5de;font:600 13px Inter,sans-serif}.cs{fill:#a9a9b5;font:500 12.5px Inter,sans-serif}.cm{fill:#d5d5de;font:12.5px "JetBrains Mono",monospace}
+.sh{opacity:0;transition:opacity .6s}.sh.on{opacity:1}.sk{font-weight:600;color:var(--mute);margin:0}
+.hw h3{font-size:24px}.hb{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:18px 0}.hb button{min-height:44px;padding:0;border-radius:10px}
+.sees{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel);margin-bottom:16px}.sees b{display:block;font-size:14px;color:var(--mute)}
+.hx{font:13px/1.6 "JetBrains Mono",monospace;overflow-wrap:anywhere;background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0 14px}.hx b{color:var(--red2)}label{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+@media(max-width:860px){.hw{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="how"><div class="wrap">
+<h2>How the backdoor works, step by step</h2>
+<p class="lede">Everything below happens inside one ordinary anacron run. Choose which file is waiting in the temporary folder and watch where the two stories split.</p>
+<div class="row" id="hwf"></div>
+<div class="box hw">
+<div class="hv"><svg id="hws" viewBox="0 0 400 344" role="img" aria-label="Animated diagram of the backdoor: a hidden value inside an error message creates a hidden job, the log omits it, and a temporary file runs as root only if its fingerprint matches">
+<path class="wire" id="x1" d="M190 40H210"/><path class="wire" id="x2" d="M250 70V84H100V98"/><path class="wire" id="x3" d="M65 236V262"/><path class="wire" id="x4" d="M200 84V262"/><path class="wire" id="x5" d="M120 292H145"/><path class="wire" id="x6" d="M255 292H280"/><g class="dots"></g>
+<g id="k1"><rect class="cd" x="10" y="10" width="180" height="60" rx="10"/><text class="ct" x="22" y="33">Error message</text><text class="cm" x="22" y="55">"~!#x..v%9&amp;k.."</text></g>
+<g id="k2"><rect class="cd" x="210" y="10" width="180" height="60" rx="10"/><text class="ct" x="222" y="33">Hidden fingerprint</text><text class="cm sh" id="hv" x="222" y="55">d7f2db3b…d01d</text></g>
+<g id="k3"><rect class="cd" x="10" y="98" width="180" height="138" rx="10"/><text class="ct" x="22" y="121">Jobs in memory</text><text class="cm" x="22" y="146">cron.daily</text><text class="cm" x="22" y="168">cron.weekly</text><text class="cm" x="22" y="190">cron.monthly</text><g class="sh" id="hj"><rect x="17" y="202" width="166" height="26" rx="6" fill="#3a1218" stroke="#ff5a63" stroke-dasharray="4 3"/><text class="cm" x="24" y="220" style="fill:#ffd0d3">hidden job</text></g></g>
+<g id="k4"><rect class="cd" x="210" y="98" width="180" height="138" rx="10"/><text class="ct" x="222" y="121">Log</text><g class="sh" id="lg"><text class="cm" x="222" y="146">cron.daily ok</text><text class="cm" x="222" y="168">cron.weekly ok</text><text class="cm" x="222" y="190">cron.monthly ok</text><text class="cs" x="222" y="220" style="fill:#ffb3b8">Hidden job left out</text></g></g>
+<g id="k5"><rect class="cd" x="10" y="262" width="110" height="60" rx="10"/><text class="ct" x="65" y="287" text-anchor="middle">File in /tmp</text><text class="cs" id="ft" x="65" y="306" text-anchor="middle"></text></g>
+<g id="k6"><rect class="cd" x="145" y="262" width="110" height="60" rx="10"/><text class="ct" x="200" y="287" text-anchor="middle">Compare</text><text class="cs" id="gt6" x="200" y="306" text-anchor="middle"></text></g>
+<g id="k7"><rect class="cd" x="280" y="262" width="110" height="60" rx="10"/><text class="ct" x="335" y="287" text-anchor="middle">Root shell</text><text class="cs" id="rt" x="335" y="306" text-anchor="middle"></text></g>
+</svg></div>
+<div><p class="sk" id="hwn"></p><h3 id="hwt"></h3><p id="hwd"></p><div class="sees"><b>What an administrator sees</b><span id="hwv"></span></div>
+<div class="hb" id="hwb"></div><div class="row"><button id="hwp">Pause</button><button id="hwx">Next step</button></div></div>
+</div>
+<p class="note">Simplified from the public disclosure. The error text shown is invented. Researchers proved the mechanism with a harmless substitute in a modified test build.</p>
+<div class="two">
+<div class="box"><h3>Try to match the fingerprint yourself</h3>
+<label for="hin">Type anything. It is padded to 4,096 bytes and hashed in your browser</label><input id="hin" value="open sesame" autocomplete="off">
+<p class="note" style="margin-bottom:0">Your fingerprint</p><div class="hx" id="hout">…</div>
+<p class="note" style="margin:0">The only one the backdoor accepts (published indicator)</p><div class="hx">d7f2db3b224f3a5fe4365534d3c64bbf893f5329beabd698d3c65fb93964d01d</div>
+<p id="hmsg" style="margin:0"></p></div>
+<div><h3>Why lock a backdoor this way?</h3>
+<p>Knowing the fingerprint does not reveal the file. There are 2<sup>256</sup> possible values, so guessing is not practical, for a person or for an AI-driven offensive framework.</p>
+<p>The lock could prevent accidental activation, keep other attackers out, lower the chance of discovery, or save access for one operation. These are plausible reasons, not established intent.</p>
+<p>It also means this is not unauthenticated remote code execution. Three things must be true together: the affected package is installed, the attacker holds the matching file, and the attacker can place it on the machine.</p></div>
+</div>
+</div></section>
+
+<style>
+.kd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:24px}.kd button{border-radius:14px;text-align:left;padding:14px 16px;font-weight:500;color:var(--mute);font-size:14px;line-height:1.4}.kd b{display:block;font:800 clamp(18px,2.2vw,24px)/1.15 "Inter Tight",sans-serif;color:var(--c);margin:2px 0 4px}.kd strong{color:var(--ink);font-size:15px}@media(max-width:760px){.kd{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tl{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:36px;margin-top:26px;align-items:start}.dial{text-align:center}.dial b{display:block;font:800 clamp(64px,9vw,92px)/1 "Inter Tight",sans-serif;color:var(--red2);font-variant-numeric:tabular-nums}.dial p{margin:8px auto 16px;color:var(--mute);min-height:3.1em}.dial .row{justify-content:center}
+@media(min-width:861px){.dial{position:sticky;top:76px}}
+.ev{list-style:none;margin:0;padding:0;position:relative}.ev::before,.ev .fill{content:"";position:absolute;left:8px;top:14px;bottom:20px;width:2px;background:var(--line)}.ev .fill{bottom:auto;height:0;background:var(--red2);transition:height .8s ease;padding:0}
+.ev li.e{position:relative;padding:10px 14px 12px 38px;border-radius:12px;cursor:pointer;transition:background .4s}.ev li.e::before{content:"";position:absolute;left:0;top:14px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:3px solid #4a4a55;transition:background .4s,border-color .4s,box-shadow .4s}
+.ev .e.in::before{background:var(--c);border-color:var(--c)}.ev .e.cur{background:var(--panel)}.ev .e.cur::before{box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 28%,transparent)}
+.ev time{font-weight:700;font-size:16px;color:var(--c)}.ev b{display:block;font-size:17px}.ev span{color:var(--mute);display:block}.ev .hd{padding:18px 0 6px 38px;font:800 20px "Inter Tight",sans-serif}.ev .hd small{display:block;font:400 14px/1.5 Inter,sans-serif;color:var(--mute)}
+@media(max-width:860px){.tl{grid-template-columns:minmax(0,1fr);gap:20px}.dial{position:sticky;top:8px;z-index:3;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 16px;align-items:center;text-align:left;padding:12px 16px}.dial>span{display:none}.dial b{font-size:44px;min-width:1.9em;grid-row:span 2}.dial p{margin:0;min-height:3.1em;font-size:14px}.dial .row{justify-content:flex-start}}
+</style>
+<section id="year"><div class="wrap">
+<h2>How it was discovered, and what should happen next</h2>
+<p class="lede">Debian shipped a fix one day after the report. Detection took a year. The first half of this timeline is on record; the second is what still needs to happen before anyone can call it closed.</p>
+<div class="kd" id="kd"></div>
+<div class="tl">
+<div class="box dial"><span>Day</span><b id="dn">0</b><p id="dc"></p><div class="row"><button id="tp">Pause</button><button id="tr">Replay</button></div></div>
+<ol class="ev" id="ev"></ol>
+</div>
+</div></section>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:11px 12px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600;font-size:14px}
+.vr{margin-top:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--line);min-height:104px}.vr.b{border-color:var(--red2);background:#22151a}.vr.g{border-color:var(--ok);background:#10211d}.vr.w{border-color:var(--warn);background:#231d10}.vr b{display:block;font-size:17px}
+pre{background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 8px;overflow-x:auto;font:14px/1.6 "JetBrains Mono",monospace}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0 3px 8em}.stack td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-8em;color:var(--mute)}.stack tr{border-bottom:1px solid var(--line)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<section id="scope"><div class="wrap">
+<h2>This is not an all-Linux emergency</h2>
+<p class="lede">Running Linux does not make a system vulnerable. The right question is whether the affected anacron build is installed, and which supply chain delivered it.</p>
+<div class="two">
+<div><table class="stack"><thead><tr><th>System</th><th>Package</th><th>Status</th></tr></thead><tbody id="dt"></tbody></table>
+<p class="note">Debian versions come from the Debian package tracker. Ubuntu, Kali and Raspbian statuses are as publicly reported on 25 December and are moving quickly, so confirm with each vendor. SparkyLinux rolling was reported affected; Devuan testing was reported fixed; Vanilla OS offers an affected package, but default installation is unconfirmed.</p></div>
+<div class="box"><h3>Check a version</h3>
+<p>Ask the machine what it has:</p><pre>apt-cache policy anacron</pre><button id="cpy">Copy command</button>
+<label for="ver" style="margin-top:18px">Then enter the "Installed" value</label><input id="ver" value="2.3-50ubuntu1" autocomplete="off" spellcheck="false">
+<div class="row" id="vq" style="margin-top:10px"></div>
+<div class="vr" id="vr" aria-live="polite"></div>
+<p class="note">Ubuntu's planned fix sorts inside the affected range of 2.3-46 to 2.3-53. A scanner that only compares numbers will flag a fixed machine, so use vendor-specific revisions.</p></div>
+</div>
+</div></section>
+
+<style>
+.vt{margin:24px 0 16px}.sc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:26px}.scv{background:#0d0d10;border:1px solid var(--line);border-radius:16px;padding:10px;align-self:start}
+.sc ol{list-style:none;margin:16px 0;padding:0}.sc li{padding:10px 0 10px 40px;position:relative;border-bottom:1px solid var(--line);color:var(--mute);font-size:15px;cursor:pointer}.sc li b{display:block;color:var(--ink);font-size:16px}.sc li::before{content:attr(data-n);position:absolute;left:0;top:11px;width:27px;height:27px;border-radius:50%;border:2px solid #4a4a55;display:grid;place-items:center;font-weight:700;font-size:13px;color:var(--ink);transition:background .3s,border-color .3s}
+.sc li.in::before{background:var(--red);border-color:var(--red)}.sc li.def.in::before{background:var(--ok);border-color:var(--ok);color:#06231b}.sc li.cur{background:linear-gradient(90deg,transparent,rgba(255,90,99,.10))}.sc li.def.cur{background:linear-gradient(90deg,transparent,rgba(47,191,155,.12))}
+.bdg{display:inline-block;font-size:14px;font-weight:600;border:1px solid var(--warn);color:var(--warn);border-radius:12px;padding:5px 12px}
+#shield{opacity:0;transition:opacity .5s}#shield.on{opacity:1}
+.hu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;border-top:1px solid var(--line);padding-top:18px}.hu h3{font-size:16px}.hu p{margin:0;color:var(--mute);font-size:15px}
+@media(max-width:860px){.sc{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.hu{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="scenarios"><div class="wrap">
+<h2>Seven ways it could play out</h2>
+<p class="lede">The gate is the same everywhere. What changes is what sits behind it once something runs as root. Each scenario starts from a condition the attacker must already meet.</p>
+<div class="row vt" id="vt"></div>
+<div class="box">
+<div class="sc">
+<div class="scv"><svg id="scs" viewBox="0 0 400 348" role="img" aria-label="Animated scenario diagram"></svg></div>
+<div><h3 id="scT" style="font-size:24px"></h3><span class="bdg" id="scB"></span><ol id="scL"></ol>
+<div class="row"><button id="scP">Pause</button><button id="scN">Next step</button><button id="scR">Replay</button></div></div>
+</div>
+<div class="hu"><div><h3>Hunt for</h3><p id="scH"></p></div><div><h3>Why it matters</h3><p id="scW"></p></div></div>
+</div>
+<p class="note">Hypothetical training scenarios. None describes a confirmed incident. The steps after root are possible consequences, not observed behavior of this backdoor.</p>
+</div></section>
+
+<section id="priority"><div class="wrap">
+<h2>Same package, very different risk</h2>
+<p class="lede">CVSS scores the technique, not your environment. What the machine can reach, and how easily someone gets a foothold on it, decide how fast it needs attention.</p>
+<div class="fz" id="pr" style="margin-bottom:0"></div>
+</div></section>
+
+<style>
+.fz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0 34px}.fz>div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}.fz svg{height:84px;display:block;margin-bottom:12px}.fz p{margin:0;color:var(--mute);font-size:15px}.fz h3{font-size:17px}
+.fz .pulse{animation:pu 2.4s ease-in-out infinite}@keyframes pu{50%{opacity:.35}}
+
+@media(max-width:760px){.fz{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="hunt"><div class="wrap">
+<h2>Finding the package is easy. Finding out if it was used is not</h2>
+<p class="lede">The most obvious clue is a 4,096-byte file in <code>/tmp</code>, and it does not stay that way.</p>
+<div class="fz">
+<div><svg viewBox="0 0 120 84"><rect x="6" y="6" width="58" height="72" rx="6" fill="#24161a" stroke="#ff5a63" stroke-width="2"/><path d="M18 26h34M18 40h34M18 54h22" stroke="#ff5a63" stroke-width="3"/></svg><h3>Before it triggers</h3><p>Exactly 4,096 bytes, named <code>/tmp/anacron-</code> plus random characters. The published hash matches.</p></div>
+<div><svg viewBox="0 0 120 84"><rect x="6" y="6" width="58" height="72" rx="6" fill="#231d10" stroke="#f2b33d" stroke-width="2"/><path d="M18 26h34M18 40h34M18 54h22" stroke="#f2b33d" stroke-width="3"/><rect class="pulse" x="70" y="30" width="44" height="48" rx="6" fill="none" stroke="#f2b33d" stroke-width="2" stroke-dasharray="4 4"/></svg><h3>After it runs</h3><p>Researchers saw the file change after activation: it grows, and its opening bytes can be overwritten. Size and hash searches may miss it. Mail headers inside such a file are a better lead.</p></div>
+<div><svg viewBox="0 0 120 84"><rect class="pulse" x="6" y="6" width="58" height="72" rx="6" fill="none" stroke="#5a5a66" stroke-width="2" stroke-dasharray="4 5"/></svg><h3>Later</h3><p>The file may simply be deleted. Its absence does not exclude exploitation.</p></div>
+</div>
+<table class="stack"><thead><tr><th>Telemetry</th><th>What to look for</th></tr></thead><tbody id="tt"></tbody></table>
+</div></section>
+
+<style>
+.pb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 30px}.pb label{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 16px 56px;position:relative;cursor:pointer;font-weight:400;color:var(--mute)}.pb b{display:block;color:var(--ink);font-size:16px}.pb input{position:absolute;left:16px;top:16px;width:24px;height:24px;min-height:0;accent-color:var(--ok)}.pb label:has(:checked){border-color:var(--ok)}
+.loop h3{font-size:24px}.loop ul{margin:0;padding-left:18px;color:var(--mute)}
+footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--mute);font-size:15px}footer a{color:var(--ink);overflow-wrap:anywhere}footer li{margin-bottom:8px}footer ul{padding-left:18px}
+@media(max-width:700px){.pb{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="playbook"><div class="wrap">
+<h2>Patching closes the door. Hunting tells you if someone walked through</h2>
+<p class="lede">Updating removes the known backdoor. If the payload ran and installed something else, that second stage could survive the update.</p>
+<h3>First 24 hours</h3><div class="pb" id="p1"></div>
+<h3>Next 72 hours</h3><div class="pb" id="p2"></div>
+<p class="note" id="prog" style="margin-top:-14px"></p>
+<div class="two loop">
+<div class="box"><h3>CREM: who is exposed?</h3><ul><li>Discover assets with affected package versions</li><li>Correlate criticality, identity and cloud access</li><li>Prioritize remediation and track exposure reduction</li></ul></div>
+<div class="box"><h3>CROC: was it used?</h3><ul><li>Hunt historical telemetry, starting with the assets CREM ranks highest</li><li>Investigate root execution and correlate identity activity</li><li>Contain suspected compromise and validate recovery</li></ul></div>
+</div>
+<h3 style="margin-top:36px">Two numbers a CISO should ask for</h3>
+<div class="two" style="margin-top:12px"><p><b>Percentage of affected assets remediated.</b></p><p><b>Percentage of high-value affected assets investigated for compromise.</b></p></div>
+</div></section>
+
+<section id="controls"><div class="wrap">
+<h2>The usual controls passed it, and the backdoor arrived signed</h2>
+<p class="lede">Nobody had to break into a build server or steal a signing key. The malicious code came in through development and maintenance, which makes package maintenance an attack surface in its own right.</p>
+<table class="stack"><thead><tr><th>Control</th><th>What it gives you</th><th>What it missed here</th></tr></thead><tbody id="ct"></tbody></table>
+<p style="margin-top:22px">An SBOM can answer "do we have anacron?". It cannot answer "was our copy backdoored, and did it run?". A mature program needs component visibility, component integrity and runtime assurance together.</p>
+<h3 style="margin-top:40px">Is this another XZ Utils? In strategy yes, in technique no</h3><p>XZ Utils (CVE-2024-3094) was the 2024 case of malicious code entering through trusted open-source maintenance.</p>
+<table class="stack"><thead><tr><th>Question</th><th>XZ Utils</th><th>anacron</th></tr></thead><tbody id="xt"></tbody></table>
+</div></section>
+
+<footer><div class="wrap">
+<h3 style="color:var(--ink)">Official references</h3>
+<ul>
+<li><a href="https://www.openwall.com/lists/oss-security/2026/12/24/12">oss-security mailing list: public disclosure, 24 December 2026</a></li>
+<li><a href="https://www.cve.org/CVERecord?id=CVE-2026-159651">CVE record: CVE-2026-159651</a></li>
+<li><a href="https://tracker.debian.org/pkg/anacron">Debian package tracker: anacron</a></li>
+<li><a href="https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1120956">Debian bug 1120956: the feature request behind the change</a></li>
+<li><a href="https://bugs.launchpad.net/bugs/2194102">Ubuntu bug 2194102 on Launchpad</a></li>
+</ul>
+<p>Educational summary of public reporting. There is no confirmed exploitation, targeting, attribution or AI involvement. Confirm package status with your distribution before acting.</p>
+</div></footer>
+
+<script>
+/* Translations: [English, Spanish, Portuguese]. TP holds the two-line labels in the scenario diagrams. */
+const TR=[
+["The threat", "La amenaza", "A ameaça"],
+["What is anacron", "Qué es anacron", "O que é o anacron"],
+["How it works", "Cómo funciona", "Como funciona"],
+["Timeline", "Línea de tiempo", "Linha do tempo"],
+["Who is exposed", "Quién está expuesto", "Quem está exposto"],
+["Scenarios", "Escenarios", "Cenários"],
+["Priority", "Prioridad", "Prioridade"],
+["Hunting", "Búsqueda", "Investigação"],
+["Playbook", "Plan de acción", "Plano de ação"],
+["Supply chain", "Cadena de suministro", "Cadeia de suprimentos"],
+["CVE-2026-159651 · No known exploitation · Status as of 25 December 2026", "CVE-2026-159651 · Sin explotación conocida · Estado al 25 de diciembre de 2026", "CVE-2026-159651 · Sem exploração conhecida · Situação em 25 de dezembro de 2026"],
+["This is not a bug someone found. It is hidden code someone put into a trusted Debian package, which then reached Ubuntu 26.10, Kali and other systems through their normal repositories. It waits for one specific file, runs it as root, and leaves its own job out of the log.", "Esto no es un error que alguien encontró. Es código oculto que alguien puso en un paquete confiable de Debian y que luego llegó a Ubuntu 26.10, Kali y otros sistemas por sus repositorios normales. Espera un archivo específico, lo ejecuta como root y deja su propio trabajo fuera del registro.", "Isto não é um bug que alguém encontrou. É código oculto que alguém colocou em um pacote confiável do Debian e que depois chegou ao Ubuntu 26.10, ao Kali e a outros sistemas pelos repositórios normais. Ele espera um arquivo específico, executa-o como root e deixa a própria tarefa fora do log."],
+["370 days", "370 días", "370 dias"],
+["from the first affected package to the report to Debian", "desde el primer paquete afectado hasta el reporte a Debian", "do primeiro pacote afetado até o aviso ao Debian"],
+["1 file", "1 archivo", "1 arquivo"],
+["opens it, and its contents have not been made public", "lo abre, y su contenido no se ha hecho público", "o abre, e o conteúdo dele não foi divulgado"],
+["is the privilege that file runs with", "es el privilegio con el que se ejecuta ese archivo", "é o privilégio com que esse arquivo é executado"],
+["Unknown", "No se sabe", "Não se sabe"],
+["whether it was ever used. No exploitation is publicly reported", "si alguna vez se usó. No hay explotación reportada públicamente", "se já foi usado. Não há exploração relatada publicamente"],
+["Affected Linux machine", "Equipo Linux afectado", "Máquina Linux afetada"],
+["Feature", "Solicitud", "Pedido"],
+["request", "de función", "de recurso"],
+["Code change", "Código nuevo", "Código novo"],
+["backdoor inside", "backdoor adentro", "backdoor dentro"],
+["Debian", "Paquete", "Pacote"],
+["package", "Debian", "Debian"],
+["Ubuntu 26.10 · Kali · Raspbian · others", "Ubuntu 26.10 · Kali · Raspbian · otros", "Ubuntu 26.10 · Kali · Raspbian · outros"],
+["dormant, hidden job", "dormido, trabajo oculto", "dormente, tarefa oculta"],
+["File in /tmp", "Archivo en /tmp", "Arquivo em /tmp"],
+["exactly 4,096 bytes", "4,096 bytes exactos", "4.096 bytes exatos"],
+["SHA-256 gate", "Filtro SHA-256", "Filtro SHA-256"],
+["Runs as root, unlogged", "Root, sin registro", "Root, sem log"],
+["Plant", "Plantar", "Plantar"],
+["A reasonable request appears, 18 November 2025", "Aparece una solicitud razonable, 18 de noviembre de 2025", "Surge um pedido razoável, 18 de novembro de 2025"],
+["A contributor asks for hash checking around anacron's files. It reads like a security improvement.", "Un colaborador pide verificar hashes en los archivos de anacron. Se lee como una mejora de seguridad.", "Um colaborador pede verificação de hash nos arquivos do anacron. Parece uma melhoria de segurança."],
+["Ship", "Distribuir", "Distribuir"],
+["Sleep", "Dormir", "Dormir"],
+["Trigger", "Activar", "Ativar"],
+["What we are dealing with is a planted capability, not a flaw", "Enfrentamos una capacidad plantada, no una falla", "Estamos diante de uma capacidade plantada, não de uma falha"],
+["A standard vulnerability is a mistake, and the fix corrects it. Here the malicious function arrived dressed as a security improvement to the package, passed through normal maintenance, and was shipped with valid signatures. That changes every question a defender has to ask.", "Una vulnerabilidad estándar es un error, y el parche lo corrige. Aquí la función maliciosa llegó disfrazada de mejora de seguridad, pasó por el mantenimiento normal y se distribuyó con firmas válidas. Eso cambia todas las preguntas que debe hacerse un defensor.", "Uma vulnerabilidade comum é um erro, e a correção o resolve. Aqui a função maliciosa chegou disfarçada de melhoria de segurança, passou pela manutenção normal e foi distribuída com assinaturas válidas. Isso muda todas as perguntas que o defensor precisa fazer."],
+["Standard vulnerability", "Vulnerabilidad estándar", "Vulnerabilidade comum"],
+["anacron backdoor", "Backdoor de anacron", "Backdoor do anacron"],
+["Origin", "Origen", "Origem"],
+["Unintended flaw", "Falla no intencional", "Falha não intencional"],
+["Deliberately added function", "Función agregada a propósito", "Função adicionada de propósito"],
+["Who can use it", "Quién puede usarlo", "Quem pode usar"],
+["Anyone who builds an exploit", "Cualquiera que construya un exploit", "Qualquer um que crie um exploit"],
+["Only whoever holds the matching file", "Solo quien tenga el archivo correcto", "Só quem tem o arquivo certo"],
+["What researchers can reproduce", "Qué pueden reproducir los investigadores", "O que os pesquisadores conseguem reproduzir"],
+["Usually the full exploit", "Normalmente, el exploit completo", "Normalmente, o exploit completo"],
+["The mechanism, with a harmless substitute in a modified test build. Not the real payload", "El mecanismo, con un sustituto inofensivo en una versión de prueba modificada. No el payload real", "O mecanismo, com um substituto inofensivo em uma versão de teste modificada. Não o payload real"],
+["What the fix does", "Qué hace el parche", "O que a correção faz"],
+["Corrects the defect", "Corrige el defecto", "Corrige o defeito"],
+["Removes the backdoor, but not anything it may have installed", "Elimina el backdoor, pero no lo que haya instalado", "Remove o backdoor, mas não o que ele possa ter instalado"],
+["The key question", "La pregunta clave", "A pergunta-chave"],
+["\"Are we patched?\"", "\"¿Ya parchamos?\"", "\"Já corrigimos?\""],
+["\"Are we patched, and did someone already use it?\"", "\"¿Ya parchamos, y alguien ya lo usó?\"", "\"Já corrigimos, e alguém já usou?\""],
+["Where the complexity sits", "Dónde está la complejidad", "Onde está a complexidade"],
+["Remote accessibility", "Accesibilidad remota", "Acessibilidade remota"],
+["Relatively low", "Relativamente baja", "Relativamente baixa"],
+["Ease of opportunistic use", "Facilidad de uso oportunista", "Facilidade de uso oportunista"],
+["Supply chain reach", "Alcance en la cadena de suministro", "Alcance na cadeia de suprimentos"],
+["High", "Alta", "Alta"],
+["Privilege impact", "Impacto en privilegios", "Impacto em privilégios"],
+["Very high", "Muy alta", "Muito alta"],
+["Stealth and detection difficulty", "Sigilo y dificultad de detección", "Furtividade e dificuldade de detecção"],
+["Uncertainty about past compromise", "Incertidumbre sobre compromisos pasados", "Incerteza sobre comprometimento passado"],
+["Impact on high-value assets", "Impacto en activos de alto valor", "Impacto em ativos de alto valor"],
+["Analyst ratings for illustration, not measured scores. CVSS v3.1 rates the CVE 7.0 (High), which reflects how hard it is to trigger more than how hard it is to rule out.", "Valoraciones ilustrativas del analista, no puntajes medidos. CVSS v3.1 califica el CVE con 7.0 (alta), lo que refleja lo difícil que es activarlo más que lo difícil que es descartarlo.", "Avaliações ilustrativas do analista, não pontuações medidas. O CVSS v3.1 dá nota 7,0 (alta) ao CVE, o que reflete mais a dificuldade de acioná-lo do que a dificuldade de descartá-lo."],
+["What is known, and what is not", "Qué se sabe y qué no", "O que se sabe e o que não se sabe"],
+["Does the mechanism work?", "¿Funciona el mecanismo?", "O mecanismo funciona?"],
+["Demonstrated in a lab", "Demostrado en laboratorio", "Demonstrado em laboratório"],
+["Is a fixed package available?", "¿Hay un paquete corregido?", "Existe um pacote corrigido?"],
+["Yes, from Debian", "Sí, de Debian", "Sim, do Debian"],
+["What does the real payload do?", "¿Qué hace el payload real?", "O que o payload real faz?"],
+["Was it a first-stage loader?", "¿Era un cargador de primera etapa?", "Era um carregador de primeiro estágio?"],
+["Suspected", "Se sospecha", "Suspeita-se"],
+["Was it used on victims?", "¿Se usó contra víctimas?", "Foi usado contra vítimas?"],
+["Was it a targeted operation?", "¿Fue una operación dirigida?", "Foi uma operação direcionada?"],
+["Plausible, unconfirmed", "Posible, sin confirmar", "Plausível, sem confirmação"],
+["Who is behind it?", "¿Quién está detrás?", "Quem está por trás?"],
+["Not established", "Sin establecer", "Não estabelecido"],
+["Are there other malicious changes?", "¿Hay otros cambios maliciosos?", "Há outras mudanças maliciosas?"],
+["Needs investigation", "Requiere investigación", "Requer investigação"],
+["What is anacron? The helper that catches up on missed chores", "¿Qué es anacron? El ayudante que se pone al día con lo pendiente", "O que é o anacron? O ajudante que põe as tarefas em dia"],
+["Linux systems do routine maintenance on a schedule: rotating logs, refreshing indexes, cleaning up. The classic scheduler, cron, runs a job at a set time, and if the computer is off at that moment the job is skipped. anacron fixes that. It asks a simpler question: \"has this run today?\" If not, it runs it.", "Los sistemas Linux hacen mantenimiento de rutina con un horario: rotar registros, actualizar índices, limpiar. El programador clásico, cron, ejecuta un trabajo a una hora fija, y si la computadora está apagada en ese momento, el trabajo se pierde. anacron lo resuelve con una pregunta más simple: \"¿esto ya se ejecutó hoy?\". Si no, lo ejecuta.", "Sistemas Linux fazem manutenção de rotina em horários definidos: girar logs, atualizar índices, limpar arquivos. O agendador clássico, cron, executa uma tarefa em hora fixa e, se o computador estiver desligado, a tarefa é pulada. O anacron resolve isso com uma pergunta mais simples: \"isto já rodou hoje?\". Se não, ele executa."],
+["One week on a laptop, with a job set for 3 a.m.", "Una semana en una laptop, con un trabajo a las 3 a.m.", "Uma semana em um notebook, com uma tarefa às 3h"],
+["Mon", "Lun", "Seg"],
+["Tue", "Mar", "Ter"],
+["Wed", "Mié", "Qua"],
+["Thu", "Jue", "Qui"],
+["Fri", "Vie", "Sex"],
+["Sat", "Sáb", "Sáb"],
+["Sun", "Dom", "Dom"],
+["Laptop at 3 a.m.", "Laptop a las 3 a.m.", "Notebook às 3h"],
+["left on only two nights", "encendida solo dos noches", "ligado só em duas noites"],
+["runs only if the laptop is on at 3 a.m.", "solo se ejecuta si la laptop está encendida a las 3 a.m.", "só roda se o notebook estiver ligado às 3h"],
+["Skip", "No", "Não"],
+["Ran", "Sí", "Sim"],
+["runs later the same day, once the laptop is on", "se ejecuta más tarde ese día, cuando la laptop está encendida", "roda mais tarde no mesmo dia, com o notebook ligado"],
+["the laptop was off at 3 a.m. cron missed the job, and anacron caught up later.", "la laptop estaba apagada a las 3 a.m. cron perdió el trabajo y anacron se puso al día después.", "o notebook estava desligado às 3h. O cron perdeu a tarefa e o anacron a recuperou depois."],
+["Replay the week", "Repetir la semana", "Repetir a semana"],
+["Why it makes such a good hiding place", "Por qué es un escondite tan bueno", "Por que é um esconderijo tão bom"],
+["It runs with full privileges", "Se ejecuta con todos los privilegios", "Roda com privilégios totais"],
+["System maintenance needs root, so anacron normally has it.", "El mantenimiento del sistema necesita root, así que anacron normalmente lo tiene.", "A manutenção do sistema precisa de root, então o anacron normalmente o tem."],
+["It runs by itself, regularly", "Se ejecuta solo y con regularidad", "Roda sozinho e com regularidade"],
+["Recent Debian and Ubuntu packages wake it through a system timer. No user has to click anything.", "Los paquetes recientes de Debian y Ubuntu lo despiertan con un temporizador del sistema. Nadie tiene que hacer clic en nada.", "Pacotes recentes do Debian e do Ubuntu o acordam com um temporizador do sistema. Ninguém precisa clicar em nada."],
+["Nobody watches it", "Nadie lo vigila", "Ninguém o vigia"],
+["It is small, old and boring. A root process called anacron looks normal in any process list.", "Es pequeño, viejo y aburrido. Un proceso root llamado anacron se ve normal en cualquier lista.", "É pequeno, antigo e sem graça. Um processo root chamado anacron parece normal em qualquer lista."],
+["It already handles temporary files and mail", "Ya maneja archivos temporales y correo", "Já lida com arquivos temporários e e-mail"],
+["When a job prints something, anacron mails the output to the administrator. The backdoor was tucked into that mail step.", "Cuando un trabajo imprime algo, anacron envía la salida por correo al administrador. El backdoor se escondió en ese paso.", "Quando uma tarefa imprime algo, o anacron envia a saída por e-mail ao administrador. O backdoor foi escondido nessa etapa."],
+["Few people maintain it", "Pocas personas lo mantienen", "Poucas pessoas o mantêm"],
+["The original project is no longer maintained, so Debian carries its own version.", "El proyecto original ya no tiene mantenimiento, así que Debian conserva su propia versión.", "O projeto original não tem mais manutenção, então o Debian mantém a própria versão."],
+["On a machine you manage, its job list is normally in", "En un equipo que administras, su lista de trabajos suele estar en", "Em uma máquina que você administra, a lista de tarefas costuma ficar em"],
+["and its \"last run\" dates are in", "y las fechas de última ejecución en", "e as datas da última execução em"],
+[". The backdoor's job appears in neither the list nor the log.", ". El trabajo del backdoor no aparece ni en la lista ni en el registro.", ". A tarefa do backdoor não aparece nem na lista nem no log."],
+["How the backdoor works, step by step", "Cómo funciona el backdoor, paso a paso", "Como o backdoor funciona, passo a passo"],
+["Everything below happens inside one ordinary anacron run. Choose which file is waiting in the temporary folder and watch where the two stories split.", "Todo lo que sigue ocurre dentro de una ejecución normal de anacron. Elige qué archivo espera en la carpeta temporal y observa dónde se separan las dos historias.", "Tudo abaixo acontece dentro de uma execução comum do anacron. Escolha qual arquivo está na pasta temporária e veja onde as duas histórias se separam."],
+["A file that matches", "Un archivo que coincide", "Um arquivo que coincide"],
+["Any other file", "Cualquier otro archivo", "Qualquer outro arquivo"],
+["Error message", "Mensaje de error", "Mensagem de erro"],
+["Hidden fingerprint", "Huella oculta", "Impressão digital oculta"],
+["Jobs in memory", "Trabajos en memoria", "Tarefas em memória"],
+["hidden job", "trabajo oculto", "tarefa oculta"],
+["Log", "Registro", "Log"],
+["Hidden job left out", "Omite el oculto", "Omite a oculta"],
+["Compare", "Comparar", "Comparar"],
+["waiting", "en espera", "em espera"],
+["Root shell", "Shell root", "Shell root"],
+["closed", "cerrada", "fechado"],
+["anacron wakes up as usual", "anacron despierta como siempre", "O anacron acorda como sempre"],
+["The system timer starts it as root. It loads its normal list of maintenance jobs.", "El temporizador del sistema lo inicia como root. Carga su lista normal de trabajos de mantenimiento.", "O temporizador do sistema o inicia como root. Ele carrega a lista normal de tarefas de manutenção."],
+["What an administrator sees", "Lo que ve un administrador", "O que um administrador vê"],
+["A routine system process.", "Un proceso rutinario del sistema.", "Um processo rotineiro do sistema."],
+["Pause", "Pausa", "Pausar"],
+["Next step", "Siguiente paso", "Próximo passo"],
+["Simplified from the public disclosure. The error text shown is invented. Researchers proved the mechanism with a harmless substitute in a modified test build.", "Simplificado a partir de la divulgación pública. El texto de error mostrado es inventado. Los investigadores probaron el mecanismo con un sustituto inofensivo en una versión de prueba modificada.", "Simplificado a partir da divulgação pública. O texto de erro mostrado é inventado. Os pesquisadores comprovaram o mecanismo com um substituto inofensivo em uma versão de teste modificada."],
+["Try to match the fingerprint yourself", "Intenta igualar la huella", "Tente igualar a impressão digital"],
+["Type anything. It is padded to 4,096 bytes and hashed in your browser", "Escribe lo que quieras. Se completa a 4,096 bytes y se calcula el hash en tu navegador", "Digite qualquer coisa. O texto é completado até 4.096 bytes e o hash é calculado no seu navegador"],
+["Your fingerprint", "Tu huella", "Sua impressão digital"],
+["The only one the backdoor accepts (published indicator)", "La única que acepta el backdoor (indicador publicado)", "A única que o backdoor aceita (indicador publicado)"],
+["Why lock a backdoor this way?", "¿Por qué cerrar un backdoor así?", "Por que trancar um backdoor assim?"],
+["Knowing the fingerprint does not reveal the file. There are 2", "Conocer la huella no revela el archivo. Hay 2", "Conhecer a impressão digital não revela o arquivo. Há 2"],
+["possible values, so guessing is not practical, for a person or for an AI-driven offensive framework.", "valores posibles, así que adivinar no es práctico, ni para una persona ni para un framework ofensivo con IA.", "valores possíveis, então adivinhar não é prático, nem para uma pessoa nem para um framework ofensivo com IA."],
+["The lock could prevent accidental activation, keep other attackers out, lower the chance of discovery, or save access for one operation. These are plausible reasons, not established intent.", "El candado podría evitar activaciones accidentales, dejar fuera a otros atacantes, reducir la probabilidad de ser descubierto o reservar el acceso para una operación. Son razones posibles, no una intención comprobada.", "A tranca poderia evitar ativação acidental, manter outros atacantes fora, reduzir a chance de descoberta ou reservar o acesso para uma operação. São razões plausíveis, não intenção comprovada."],
+["It also means this is not unauthenticated remote code execution. Three things must be true together: the affected package is installed, the attacker holds the matching file, and the attacker can place it on the machine.", "También significa que no es ejecución remota de código sin autenticación. Tres cosas deben cumplirse a la vez: el paquete afectado está instalado, el atacante tiene el archivo correcto y puede colocarlo en el equipo.", "Também significa que não é execução remota de código sem autenticação. Três coisas precisam ocorrer juntas: o pacote afetado está instalado, o atacante tem o arquivo certo e consegue colocá-lo na máquina."],
+["How it was discovered, and what should happen next", "Cómo se descubrió y qué debería pasar ahora", "Como foi descoberto e o que deveria acontecer agora"],
+["Debian shipped a fix one day after the report. Detection took a year. The first half of this timeline is on record; the second is what still needs to happen before anyone can call it closed.", "Debian publicó la corrección un día después del reporte. Detectarlo tomó un año. La primera mitad de esta línea de tiempo está documentada; la segunda es lo que falta antes de poder darlo por cerrado.", "O Debian publicou a correção um dia após o aviso. A detecção levou um ano. A primeira metade desta linha do tempo está documentada; a segunda é o que falta antes de dar o caso por encerrado."],
+["Introduced", "Introducido", "Introduzido"],
+["Enters the repository", "Entra al repositorio", "Entra no repositório"],
+["Shipped", "Distribuido", "Distribuído"],
+["First affected package", "Primer paquete afectado", "Primeiro pacote afetado"],
+["Reported", "Reportado", "Avisado"],
+["After 370 days", "Después de 370 días", "Após 370 dias"],
+["Fixed and public", "Corregido y público", "Corrigido e público"],
+["Version 2.3-53.1", "Versión 2.3-53.1", "Versão 2.3-53.1"],
+["Day", "Día", "Dia"],
+["Before the backdoor", "Antes del backdoor", "Antes do backdoor"],
+["Play", "Reproducir", "Reproduzir"],
+["Replay", "Repetir", "Repetir"],
+["On record", "Documentado", "Documentado"],
+["A package without a parent", "Un paquete sin padre", "Um pacote sem dono"],
+["Debian records that the original anacron project is no longer maintained and keeps its own version.", "Debian registra que el proyecto original de anacron ya no tiene mantenimiento y conserva su propia versión.", "O Debian registra que o projeto original do anacron não tem mais manutenção e mantém a própria versão."],
+["A helpful-looking request", "Una solicitud que parece útil", "Um pedido que parece útil"],
+["Debian bug 1120956 asks anacron to detect when a job script has changed.", "El bug 1120956 de Debian pide que anacron detecte cuando cambia el script de un trabajo.", "O bug 1120956 do Debian pede que o anacron detecte quando o script de uma tarefa muda."],
+["The code is written", "Se escribe el código", "O código é escrito"],
+["The same person who filed the request submits the code to answer it.", "La misma persona que hizo la solicitud envía el código que la resuelve.", "A mesma pessoa que fez o pedido envia o código que o atende."],
+["The backdoor is introduced", "Se introduce el backdoor", "O backdoor é introduzido"],
+["The change is accepted into Debian's anacron repository with the hidden function inside.", "El cambio se acepta en el repositorio de anacron de Debian con la función oculta adentro.", "A mudança é aceita no repositório do anacron no Debian com a função oculta dentro."],
+["The first affected package ships", "Sale el primer paquete afectado", "Sai o primeiro pacote afetado"],
+["Version 2.3-46 is uploaded to Debian unstable. The day counter starts here.", "La versión 2.3-46 se sube a Debian unstable. Aquí empieza el conteo de días.", "A versão 2.3-46 é enviada ao Debian unstable. A contagem de dias começa aqui."],
+["It moves into Debian testing", "Pasa a Debian testing", "Passa para o Debian testing"],
+["Four days later it reaches the branch that other distributions draw from.", "Cuatro días después llega a la rama de la que se alimentan otras distribuciones.", "Quatro dias depois chega ao ramo que abastece outras distribuições."],
+["It reaches a mainstream desktop", "Llega a un escritorio de uso masivo", "Chega a um desktop popular"],
+["Ubuntu 26.10 Desktop is released with an affected package installed by default.", "Ubuntu 26.10 Desktop se publica con un paquete afectado instalado por defecto.", "O Ubuntu 26.10 Desktop é lançado com um pacote afetado instalado por padrão."],
+["The last affected version", "La última versión afectada", "A última versão afetada"],
+["2.3-53 is uploaded, the eighth release to carry the backdoor.", "Se sube la 2.3-53, la octava versión con el backdoor.", "A 2.3-53 é enviada, a oitava versão com o backdoor."],
+["An audit finds it", "Una auditoría lo encuentra", "Uma auditoria o encontra"],
+["Researchers reviewing Debian packages, not an alert or a victim, spot code that does not belong. They prove the mechanism in a lab with a harmless command.", "Lo detectan investigadores que revisan paquetes de Debian, no una alerta ni una víctima. Prueban el mecanismo en laboratorio con un comando inofensivo.", "Quem o detecta são pesquisadores que revisam pacotes do Debian, não um alerta nem uma vítima. Eles comprovam o mecanismo em laboratório com um comando inofensivo."],
+["Private report to Debian", "Reporte privado a Debian", "Aviso privado ao Debian"],
+["The security team receives the finding.", "El equipo de seguridad recibe el hallazgo.", "A equipe de segurança recebe a descoberta."],
+["Public disclosure and fix", "Divulgación pública y corrección", "Divulgação pública e correção"],
+["CVE-2026-159651 is published and Debian reverts the code in 2.3-53.1.", "Se publica CVE-2026-159651 y Debian revierte el código en 2.3-53.1.", "O CVE-2026-159651 é publicado e o Debian reverte o código na 2.3-53.1."],
+["Downstream catches up", "Las demás distribuciones se ponen al día", "As demais distribuições se atualizam"],
+["Debian testing has the fix. Reports on Kali's update differ, and Ubuntu 26.10 is still waiting.", "Debian testing ya tiene la corrección. Los reportes sobre Kali difieren y Ubuntu 26.10 sigue esperando.", "O Debian testing já tem a correção. Os relatos sobre o Kali divergem e o Ubuntu 26.10 ainda espera."],
+["What should happen next", "Qué debería pasar ahora", "O que deveria acontecer agora"],
+["Recommendations, not announced plans", "Recomendaciones, no planes anunciados", "Recomendações, não planos anunciados"],
+["Now", "Ahora", "Agora"],
+["Every distribution ships its fix", "Cada distribución publica su corrección", "Cada distribuição publica sua correção"],
+["Mirrors and images follow.", "Después siguen los mirrors y las imágenes.", "Depois vêm os mirrors e as imagens."],
+["First days", "Primeros días", "Primeiros dias"],
+["Defenders look backwards", "Los defensores miran hacia atrás", "Os defensores olham para trás"],
+["Hunting starts from the install date. The playbook has the steps.", "La búsqueda empieza en la fecha de instalación. Los pasos están en el plan de acción.", "A investigação começa na data de instalação. Os passos estão no plano de ação."],
+["Coming weeks", "Próximas semanas", "Próximas semanas"],
+["The rest of the trail is audited", "Se audita el resto del rastro", "O resto do rastro é auditado"],
+["Everything the same contributor touched is reviewed, in this package and others, along with who approved it.", "Se revisa todo lo que tocó el mismo colaborador, en este paquete y en otros, y quién lo aprobó.", "Revisa-se tudo em que o mesmo colaborador mexeu, neste pacote e em outros, e quem aprovou."],
+["The payload is found, or its absence explained", "Aparece el payload, o se explica su ausencia", "O payload aparece, ou sua ausência é explicada"],
+["Defenders share any sample or artifact that matches the published fingerprint, so its purpose can be understood.", "Los defensores comparten cualquier muestra o artefacto que coincida con la huella publicada, para entender su propósito.", "Os defensores compartilham qualquer amostra ou artefato que coincida com a impressão digital publicada, para entender seu propósito."],
+["Longer term", "A largo plazo", "A longo prazo"],
+["Maintenance gets the scrutiny that builds already have", "El mantenimiento recibe el escrutinio que ya tienen los builds", "A manutenção recebe o escrutínio que os builds já têm"],
+["Second reviewers for changes to root-level packages, support for orphaned projects, and regular audits like the one that caught this.", "Un segundo revisor para cambios en paquetes con nivel root, apoyo a proyectos huérfanos y auditorías regulares como la que detectó esto.", "Um segundo revisor para mudanças em pacotes com nível root, apoio a projetos órfãos e auditorias regulares como a que detectou isto."],
+["This is not an all-Linux emergency", "Esto no es una emergencia para todo Linux", "Isto não é uma emergência para todo o Linux"],
+["Running Linux does not make a system vulnerable. The right question is whether the affected anacron build is installed, and which supply chain delivered it.", "Usar Linux no vuelve vulnerable a un sistema. La pregunta correcta es si está instalada la versión afectada de anacron y por qué cadena de suministro llegó.", "Usar Linux não torna um sistema vulnerável. A pergunta certa é se a versão afetada do anacron está instalada e por qual cadeia de suprimentos chegou."],
+["System", "Sistema", "Sistema"],
+["Package", "Paquete", "Pacote"],
+["Status", "Estado", "Situação"],
+["Affected", "Afectado", "Afetado"],
+[", installed by default. Fix pending", ", instalado por defecto. Corrección pendiente", ", instalado por padrão. Correção pendente"],
+["Same archive", "Mismo repositorio", "Mesmo repositório"],
+["Verify", "Verifica", "Verifique"],
+[", not listed by default", ", no aparece por defecto", ", não aparece por padrão"],
+[". Fix", ". Corrección", ". Correção"],
+["uploaded, still moving through testing", "subida, aún en fase de pruebas", "enviada, ainda em testes"],
+["Ubuntu 26.04 and 24.04 LTS", "Ubuntu 26.04 y 24.04 LTS", "Ubuntu 26.04 e 24.04 LTS"],
+["Before 2.3-46", "Anterior a 2.3-46", "Anterior à 2.3-46"],
+["Not affected", "No afectado", "Não afetado"],
+["reported on 25 December, but reports differ on whether updates offer it yet.", "reportada el 25 de diciembre, pero los reportes difieren sobre si las actualizaciones ya la ofrecen.", "relatada em 25 de dezembro, mas os relatos divergem sobre se as atualizações já a oferecem."],
+["Debian testing and unstable", "Debian testing y unstable", "Debian testing e unstable"],
+["Fixed", "Corregido", "Corrigido"],
+[". Earlier installs need the update", ". Las instalaciones previas necesitan la actualización", ". Instalações anteriores precisam da atualização"],
+["Debian 13 and 12", "Debian 13 y 12", "Debian 13 e 12"],
+["Debian versions come from the Debian package tracker. Ubuntu, Kali and Raspbian statuses are as publicly reported on 25 December and are moving quickly, so confirm with each vendor. SparkyLinux rolling was reported affected; Devuan testing was reported fixed; Vanilla OS offers an affected package, but default installation is unconfirmed.", "Las versiones de Debian provienen del Debian package tracker. Los estados de Ubuntu, Kali y Raspbian son los reportados públicamente el 25 de diciembre y cambian rápido, así que confirma con cada proveedor. SparkyLinux rolling se reportó como afectado; Devuan testing, como corregido; Vanilla OS ofrece un paquete afectado, pero no está confirmado que se instale por defecto.", "As versões do Debian vêm do Debian package tracker. As situações de Ubuntu, Kali e Raspbian são as relatadas publicamente em 25 de dezembro e mudam rápido, então confirme com cada fornecedor. O SparkyLinux rolling foi relatado como afetado; o Devuan testing, como corrigido; o Vanilla OS oferece um pacote afetado, mas a instalação por padrão não está confirmada."],
+["Check a version", "Revisa una versión", "Verifique uma versão"],
+["Ask the machine what it has:", "Pregúntale al equipo qué tiene:", "Pergunte à máquina o que ela tem:"],
+["Copy command", "Copiar comando", "Copiar comando"],
+["Then enter the \"Installed\" value", "Luego escribe el valor de \"Installed\"", "Depois digite o valor de \"Installed\""],
+["Affected version", "Versión afectada", "Versão afetada"],
+["The backdoor is present. Update, or remove anacron if nothing depends on it.", "El backdoor está presente. Actualiza, o elimina anacron si nada depende de él.", "O backdoor está presente. Atualize, ou remova o anacron se nada depender dele."],
+["Ubuntu's planned fix sorts inside the affected range of 2.3-46 to 2.3-53. A scanner that only compares numbers will flag a fixed machine, so use vendor-specific revisions.", "La corrección prevista de Ubuntu cae dentro del rango afectado, de 2.3-46 a 2.3-53. Un escáner que solo compara números marcará un equipo ya corregido, así que usa las revisiones de cada proveedor.", "A correção prevista do Ubuntu cai dentro da faixa afetada, de 2.3-46 a 2.3-53. Um scanner que só compara números vai sinalizar uma máquina já corrigida, então use as revisões de cada fornecedor."],
+["Seven ways it could play out", "Siete formas en que podría ocurrir", "Sete formas de isso acontecer"],
+["The gate is the same everywhere. What changes is what sits behind it once something runs as root. Each scenario starts from a condition the attacker must already meet.", "El filtro es el mismo en todos lados. Lo que cambia es lo que hay detrás cuando algo se ejecuta como root. Cada escenario parte de una condición que el atacante ya debe cumplir.", "O filtro é o mesmo em toda parte. O que muda é o que está por trás quando algo roda como root. Cada cenário parte de uma condição que o atacante já precisa cumprir."],
+["Developer workstation", "Equipo de desarrollo", "Estação de desenvolvimento"],
+["CI/CD runner", "Runner de CI/CD", "Runner de CI/CD"],
+["SOC analyst desktop", "Escritorio de analista SOC", "Desktop de analista SOC"],
+["Golden image", "Imagen dorada", "Imagem dourada"],
+["AI coding agent", "Agente de código con IA", "Agente de código com IA"],
+["If the payload leaks", "Si se filtra el payload", "Se o payload vazar"],
+["Possible only for whoever holds the payload", "Solo posible para quien tenga el payload", "Só possível para quem tem o payload"],
+["Get onto the desktop", "Entrar al equipo", "Entrar na máquina"],
+["The attacker already has low-privilege access, for example through a malicious dependency or extension.", "El atacante ya tiene acceso con pocos privilegios, por ejemplo mediante una dependencia o extensión maliciosa.", "O atacante já tem acesso com poucos privilégios, por exemplo por uma dependência ou extensão maliciosa."],
+["Place the matching file", "Colocar el archivo correcto", "Colocar o arquivo certo"],
+["It lands in the temporary folder. To most tools it is just another temp file.", "Queda en la carpeta temporal. Para la mayoría de las herramientas es un archivo temporal más.", "Ele fica na pasta temporária. Para a maioria das ferramentas é só mais um arquivo temporário."],
+["Wait for anacron", "Esperar a anacron", "Esperar o anacron"],
+["The hidden job runs, the fingerprint matches and the gate opens.", "El trabajo oculto se ejecuta, la huella coincide y el filtro se abre.", "A tarefa oculta roda, a impressão digital coincide e o filtro se abre."],
+["Reach what the developer can reach", "Llegar a donde llega el desarrollador", "Chegar aonde o desenvolvedor chega"],
+["As root, the attacker could read tokens and keys, then try to alter code for the next supply chain attack.", "Como root, el atacante podría leer tokens y llaves, y luego intentar alterar código para el siguiente ataque a la cadena de suministro.", "Como root, o atacante poderia ler tokens e chaves e depois tentar alterar código para o próximo ataque à cadeia de suprimentos."],
+["Break the path", "Romper la ruta", "Quebrar o caminho"],
+["Update or remove anacron, use short-lived credentials, and review repository and cloud activity from that machine.", "Actualiza o elimina anacron, usa credenciales de corta duración y revisa la actividad en repositorios y nube desde ese equipo.", "Atualize ou remova o anacron, use credenciais de curta duração e revise a atividade em repositórios e nuvem a partir dessa máquina."],
+["Hunt for", "Qué buscar", "O que procurar"],
+["Root child processes of anacron, followed by unusual access to repositories, secret stores or cloud consoles.", "Procesos hijos de anacron como root, seguidos de accesos inusuales a repositorios, almacenes de secretos o consolas de nube.", "Processos filhos do anacron como root, seguidos de acessos incomuns a repositórios, cofres de segredos ou consoles de nuvem."],
+["Why it matters", "Por qué importa", "Por que importa"],
+["One supply chain compromise could become the entry point for another, this time inside your own product.", "Un compromiso de la cadena de suministro podría ser la entrada de otro, esta vez dentro de tu propio producto.", "Um comprometimento da cadeia de suprimentos poderia ser a porta de entrada de outro, desta vez dentro do seu próprio produto."],
+["Hypothetical training scenarios. None describes a confirmed incident. The steps after root are possible consequences, not observed behavior of this backdoor.", "Escenarios hipotéticos de entrenamiento. Ninguno describe un incidente confirmado. Los pasos posteriores a root son consecuencias posibles, no comportamiento observado de este backdoor.", "Cenários hipotéticos de treinamento. Nenhum descreve um incidente confirmado. Os passos após o root são consequências possíveis, não comportamento observado deste backdoor."],
+["Same package, very different risk", "El mismo paquete, un riesgo muy distinto", "O mesmo pacote, um risco muito diferente"],
+["CVSS scores the technique, not your environment. What the machine can reach, and how easily someone gets a foothold on it, decide how fast it needs attention.", "CVSS califica la técnica, no tu entorno. Lo que el equipo puede alcanzar, y qué tan fácil es entrar en él, define qué tan rápido hay que atenderlo.", "O CVSS avalia a técnica, não o seu ambiente. O que a máquina alcança, e a facilidade de entrar nela, define a rapidez com que precisa de atenção."],
+["Moderate", "Moderada", "Moderada"],
+["Isolated test machine", "Equipo de pruebas aislado", "Máquina de testes isolada"],
+["No valuable credentials and few ways in. Update it, and rebuild it if in doubt.", "Sin credenciales valiosas y con pocas entradas. Actualízalo, y reconstrúyelo si hay duda.", "Sem credenciais valiosas e com poucas entradas. Atualize-a, e reconstrua se houver dúvida."],
+["Act first", "Actuar primero", "Agir primeiro"],
+["Developer with production access", "Desarrollador con acceso a producción", "Desenvolvedor com acesso à produção"],
+["It reaches source code, cloud consoles and deployment. Preserve evidence if anything looks wrong.", "Alcanza código fuente, consolas de nube y despliegues. Preserva la evidencia si algo se ve mal.", "Alcança código-fonte, consoles de nuvem e deploy. Preserve evidências se algo parecer errado."],
+["Shared CI/CD runner", "Runner de CI/CD compartido", "Runner de CI/CD compartilhado"],
+["It runs other people's code by design, so a foothold is easier to get. Rebuild it from a clean image and review what it signed.", "Ejecuta código ajeno por diseño, así que entrar es más fácil. Reconstrúyelo desde una imagen limpia y revisa lo que firmó.", "Executa código de terceiros por natureza, então entrar é mais fácil. Reconstrua a partir de uma imagem limpa e revise o que ele assinou."],
+["Finding the package is easy. Finding out if it was used is not", "Encontrar el paquete es fácil. Saber si se usó, no", "Encontrar o pacote é fácil. Saber se foi usado, não"],
+["The most obvious clue is a 4,096-byte file in", "La pista más obvia es un archivo de 4,096 bytes en", "A pista mais óbvia é um arquivo de 4.096 bytes em"],
+[", and it does not stay that way.", ", y no se queda así.", ", e ele não permanece assim."],
+["Before it triggers", "Antes de activarse", "Antes de ser ativado"],
+["Exactly 4,096 bytes, named", "Exactamente 4,096 bytes, con el nombre", "Exatamente 4.096 bytes, com o nome"],
+["plus random characters. The published hash matches.", "más caracteres aleatorios. El hash publicado coincide.", "mais caracteres aleatórios. O hash publicado coincide."],
+["After it runs", "Después de ejecutarse", "Depois de ser executado"],
+["Researchers saw the file change after activation: it grows, and its opening bytes can be overwritten. Size and hash searches may miss it. Mail headers inside such a file are a better lead.", "Los investigadores vieron que el archivo cambia tras activarse: crece, y sus primeros bytes pueden sobrescribirse. Buscar por tamaño o hash puede fallar. Los encabezados de correo dentro del archivo son una mejor pista.", "Os pesquisadores viram o arquivo mudar após a ativação: ele cresce, e os primeiros bytes podem ser sobrescritos. Buscas por tamanho ou hash podem falhar. Cabeçalhos de e-mail dentro do arquivo são uma pista melhor."],
+["Later", "Más tarde", "Mais tarde"],
+["The file may simply be deleted. Its absence does not exclude exploitation.", "El archivo puede simplemente borrarse. Que no esté no descarta la explotación.", "O arquivo pode simplesmente ser apagado. A ausência dele não descarta a exploração."],
+["Telemetry", "Telemetría", "Telemetria"],
+["What to look for", "Qué buscar", "O que procurar"],
+["Endpoint processes and Linux audit", "Procesos del endpoint y auditoría de Linux", "Processos do endpoint e auditoria do Linux"],
+["Unexpected root execution tied to anacron, privileged processes with no administrator behind them", "Ejecución inesperada como root ligada a anacron, procesos privilegiados sin un administrador detrás", "Execução inesperada como root ligada ao anacron, processos privilegiados sem um administrador por trás"],
+["File activity", "Actividad de archivos", "Atividade de arquivos"],
+["Unusual creation, change or deletion of anacron temporary files", "Creación, cambio o borrado inusual de archivos temporales de anacron", "Criação, alteração ou exclusão incomum de arquivos temporários do anacron"],
+["EDR behavior", "Comportamiento en EDR", "Comportamento no EDR"],
+["Unexpected child processes and post-exploitation patterns", "Procesos hijos inesperados y patrones de posexplotación", "Processos filhos inesperados e padrões de pós-exploração"],
+["Network", "Red", "Rede"],
+["New outbound connections from affected machines", "Conexiones salientes nuevas desde equipos afectados", "Novas conexões de saída a partir de máquinas afetadas"],
+["Identity", "Identidad", "Identidade"],
+["Unusual privileged sign-ins or credential use", "Inicios de sesión privilegiados o uso de credenciales inusuales", "Logins privilegiados ou uso de credenciais incomuns"],
+["Package history", "Historial de paquetes", "Histórico de pacotes"],
+["When an affected version was installed, which sets the period to investigate", "Cuándo se instaló una versión afectada, lo que define el periodo a investigar", "Quando uma versão afetada foi instalada, o que define o período a investigar"],
+["Patching closes the door. Hunting tells you if someone walked through", "Parchar cierra la puerta. La búsqueda te dice si alguien ya entró", "Corrigir fecha a porta. A investigação diz se alguém já entrou"],
+["Updating removes the known backdoor. If the payload ran and installed something else, that second stage could survive the update.", "Actualizar elimina el backdoor conocido. Si el payload se ejecutó e instaló algo más, esa segunda etapa podría sobrevivir a la actualización.", "Atualizar remove o backdoor conhecido. Se o payload rodou e instalou algo mais, esse segundo estágio poderia sobreviver à atualização."],
+["First 24 hours", "Primeras 24 horas", "Primeiras 24 horas"],
+["Inventory affected versions", "Inventaría las versiones afectadas", "Faça o inventário das versões afetadas"],
+["Endpoints, virtual machines, developer and security workstations, CI/CD, golden images and third-party appliances.", "Endpoints, máquinas virtuales, equipos de desarrollo y seguridad, CI/CD, imágenes doradas y appliances de terceros.", "Endpoints, máquinas virtuais, estações de desenvolvimento e segurança, CI/CD, imagens douradas e appliances de terceiros."],
+["Update, or remove the package", "Actualiza o elimina el paquete", "Atualize ou remova o pacote"],
+["Use your distribution's trusted channel. Where no fix exists yet, consider", "Usa el canal confiable de tu distribución. Donde aún no haya corrección, considera", "Use o canal confiável da sua distribuição. Onde ainda não houver correção, considere"],
+["after checking what depends on it.", "después de revisar qué depende de él.", "depois de verificar o que depende dele."],
+["Put sensitive systems first", "Primero los sistemas sensibles", "Sistemas sensíveis primeiro"],
+["Those with production, cloud, source code, signing or deployment access.", "Los que tienen acceso a producción, nube, código fuente, firma o despliegue.", "Os que têm acesso a produção, nuvem, código-fonte, assinatura ou deploy."],
+["Preserve evidence", "Preserva la evidencia", "Preserve as evidências"],
+["On high-value systems with credible signs of compromise, capture telemetry before changing anything.", "En sistemas de alto valor con señales creíbles de compromiso, captura la telemetría antes de cambiar algo.", "Em sistemas de alto valor com sinais críveis de comprometimento, capture a telemetria antes de mudar qualquer coisa."],
+["Hunt retrospectively", "Busca hacia atrás", "Investigue o passado"],
+["Cover process, file, identity and network activity for the whole time the affected version was installed.", "Cubre la actividad de procesos, archivos, identidad y red durante todo el tiempo en que la versión afectada estuvo instalada.", "Cubra a atividade de processos, arquivos, identidade e rede durante todo o período em que a versão afetada esteve instalada."],
+["Next 72 hours", "Siguientes 72 horas", "Próximas 72 horas"],
+["Verify the correction", "Verifica la corrección", "Verifique a correção"],
+["Confirm installed versions, using vendor revisions rather than number ranges.", "Confirma las versiones instaladas con las revisiones del proveedor, no con rangos de números.", "Confirme as versões instaladas pelas revisões do fornecedor, não por faixas de números."],
+["Rebuild images and templates", "Reconstruye imágenes y plantillas", "Reconstrua imagens e modelos"],
+["Then find every system created from the affected ones.", "Luego encuentra cada sistema creado a partir de las afectadas.", "Depois encontre cada sistema criado a partir das afetadas."],
+["Review privileged credentials", "Revisa las credenciales privilegiadas", "Revise as credenciais privilegiadas"],
+["Rotate them where the evidence warrants it.", "Rótalas donde la evidencia lo justifique.", "Troque-as onde as evidências justificarem."],
+["Validate third parties", "Valida a los terceros", "Valide os terceiros"],
+["Ask appliance and software suppliers whether they embed an affected package.", "Pregunta a los proveedores de appliances y software si incluyen un paquete afectado.", "Pergunte aos fornecedores de appliances e software se eles incluem um pacote afetado."],
+["Check mirrors", "Revisa los mirrors", "Verifique os mirrors"],
+["Internal repositories can keep serving the affected version after upstream is fixed.", "Los repositorios internos pueden seguir sirviendo la versión afectada después de corregido el origen.", "Repositórios internos podem continuar servindo a versão afetada depois da correção na origem."],
+["Watch for payload intelligence", "Vigila la inteligencia sobre el payload", "Acompanhe a inteligência sobre o payload"],
+["A leaked or recovered payload would raise the urgency at once.", "Un payload filtrado o recuperado elevaría la urgencia de inmediato.", "Um payload vazado ou recuperado aumentaria a urgência na hora."],
+["CREM: who is exposed?", "CREM: ¿quién está expuesto?", "CREM: quem está exposto?"],
+["Discover assets with affected package versions", "Descubrir activos con versiones afectadas del paquete", "Descobrir ativos com versões afetadas do pacote"],
+["Correlate criticality, identity and cloud access", "Correlacionar criticidad, identidad y acceso a la nube", "Correlacionar criticidade, identidade e acesso à nuvem"],
+["Prioritize remediation and track exposure reduction", "Priorizar la remediación y medir la reducción de la exposición", "Priorizar a remediação e acompanhar a redução da exposição"],
+["CROC: was it used?", "CROC: ¿se usó?", "CROC: foi usado?"],
+["Hunt historical telemetry, starting with the assets CREM ranks highest", "Buscar en la telemetría histórica, empezando por los activos que CREM prioriza", "Investigar a telemetria histórica, começando pelos ativos que o CREM prioriza"],
+["Investigate root execution and correlate identity activity", "Investigar la ejecución como root y correlacionar la actividad de identidad", "Investigar a execução como root e correlacionar a atividade de identidade"],
+["Contain suspected compromise and validate recovery", "Contener el compromiso sospechado y validar la recuperación", "Conter o comprometimento suspeito e validar a recuperação"],
+["Two numbers a CISO should ask for", "Dos números que un CISO debería pedir", "Dois números que um CISO deveria pedir"],
+["Percentage of affected assets remediated.", "Porcentaje de activos afectados remediados.", "Percentual de ativos afetados remediados."],
+["Percentage of high-value affected assets investigated for compromise.", "Porcentaje de activos afectados de alto valor investigados por compromiso.", "Percentual de ativos afetados de alto valor investigados quanto a comprometimento."],
+["The usual controls passed it, and the backdoor arrived signed", "Los controles habituales lo dejaron pasar, y el backdoor llegó firmado", "Os controles usuais o deixaram passar, e o backdoor chegou assinado"],
+["Nobody had to break into a build server or steal a signing key. The malicious code came in through development and maintenance, which makes package maintenance an attack surface in its own right.", "Nadie tuvo que entrar a un servidor de compilación ni robar una llave de firma. El código malicioso llegó por el desarrollo y el mantenimiento, lo que convierte al mantenimiento de paquetes en una superficie de ataque por sí misma.", "Ninguém precisou invadir um servidor de build nem roubar uma chave de assinatura. O código malicioso chegou pelo desenvolvimento e pela manutenção, o que faz da manutenção de pacotes uma superfície de ataque por si só."],
+["Control", "Control", "Controle"],
+["What it gives you", "Qué te da", "O que oferece"],
+["What it missed here", "Qué no vio aquí", "O que não viu aqui"],
+["Package signing", "Firma de paquetes", "Assinatura de pacotes"],
+["Proof of who shipped it", "Prueba de quién lo distribuyó", "Prova de quem distribuiu"],
+["Signed software can contain malicious source", "El software firmado puede contener código fuente malicioso", "Software assinado pode conter código-fonte malicioso"],
+["A list of components", "Una lista de componentes", "Uma lista de componentes"],
+["Says nothing about how a component behaves", "No dice nada sobre cómo se comporta un componente", "Não diz nada sobre como um componente se comporta"],
+["Vulnerability scanning", "Escaneo de vulnerabilidades", "Varredura de vulnerabilidades"],
+["Known issues", "Problemas conocidos", "Problemas conhecidos"],
+["Nothing to match until disclosure", "Nada que detectar hasta la divulgación", "Nada a detectar até a divulgação"],
+["Reproducible builds", "Builds reproducibles", "Builds reproduzíveis"],
+["Consistent output", "Resultados consistentes", "Resultados consistentes"],
+["Reproduces malicious source just as faithfully", "Reproduce el código malicioso con la misma fidelidad", "Reproduz o código malicioso com a mesma fidelidade"],
+["Code review", "Revisión de código", "Revisão de código"],
+["Human inspection", "Inspección humana", "Inspeção humana"],
+["The logic was disguised as a useful feature", "La lógica estaba disfrazada de función útil", "A lógica estava disfarçada de recurso útil"],
+["Repository security", "Seguridad del repositorio", "Segurança do repositório"],
+["Protected infrastructure", "Infraestructura protegida", "Infraestrutura protegida"],
+["Does not remove contributor or insider risk", "No elimina el riesgo de colaboradores o internos", "Não elimina o risco de colaboradores ou internos"],
+["Version pinning", "Fijar versiones", "Fixação de versões"],
+["Stability", "Estabilidad", "Estabilidade"],
+["Can hold you on an affected version", "Puede dejarte en una versión afectada", "Pode manter você em uma versão afetada"],
+["Runtime visibility", "Visibilidad en ejecución", "Visibilidade em execução"],
+["Dormant code may do nothing to detect", "El código dormido puede no hacer nada detectable", "Código dormente pode não fazer nada detectável"],
+["Provenance attestation", "Atestación de procedencia", "Atestação de procedência"],
+["Origin and build evidence", "Evidencia de origen y compilación", "Evidência de origem e build"],
+["Does not prove good intent", "No prueba buenas intenciones", "Não prova boas intenções"],
+["An SBOM can answer \"do we have anacron?\". It cannot answer \"was our copy backdoored, and did it run?\". A mature program needs component visibility, component integrity and runtime assurance together.", "Un SBOM puede responder \"¿tenemos anacron?\". No puede responder \"¿nuestra copia tenía el backdoor, y se ejecutó?\". Un programa maduro necesita a la vez visibilidad de componentes, integridad de componentes y garantía en ejecución.", "Um SBOM pode responder \"temos anacron?\". Não pode responder \"nossa cópia tinha o backdoor, e ele rodou?\". Um programa maduro precisa ao mesmo tempo de visibilidade de componentes, integridade de componentes e garantia em execução."],
+["Is this another XZ Utils? In strategy yes, in technique no", "¿Es otro XZ Utils? En estrategia sí, en técnica no", "É outro XZ Utils? Na estratégia sim, na técnica não"],
+["XZ Utils (CVE-2024-3094) was the 2024 case of malicious code entering through trusted open-source maintenance.", "XZ Utils (CVE-2024-3094) fue el caso de 2024 en que código malicioso entró por el mantenimiento de un proyecto confiable de código abierto.", "O XZ Utils (CVE-2024-3094) foi o caso de 2024 em que código malicioso entrou pela manutenção de um projeto confiável de código aberto."],
+["Question", "Pregunta", "Pergunta"],
+["Intentional supply chain backdoor", "Backdoor intencional en la cadena de suministro", "Backdoor intencional na cadeia de suprimentos"],
+["Yes", "Sí", "Sim"],
+["Where it entered", "Por dónde entró", "Por onde entrou"],
+["The upstream open-source project", "El proyecto original de código abierto", "O projeto original de código aberto"],
+["Debian's own package maintenance", "El mantenimiento del paquete en Debian", "A manutenção do pacote no Debian"],
+["Conditional activation", "Activación condicional", "Ativação condicional"],
+["Yes, one exact file", "Sí, un archivo exacto", "Sim, um arquivo exato"],
+["Remote potential", "Potencial remoto", "Potencial remoto"],
+["Under specific conditions, through SSH", "En condiciones específicas, por SSH", "Em condições específicas, via SSH"],
+["Not demonstrated", "No demostrado", "Não demonstrado"],
+["Local foothold needed", "Requiere acceso local previo", "Exige acesso local prévio"],
+["Not necessarily", "No necesariamente", "Não necessariamente"],
+["Generally yes", "En general, sí", "Em geral, sim"],
+["Stable releases hit", "Versiones estables afectadas", "Versões estáveis afetadas"],
+["Limited in known distributions", "Limitadas en las distribuciones conocidas", "Limitadas nas distribuições conhecidas"],
+["Debian stable not affected. Ubuntu 26.10 is", "Debian stable no. Ubuntu 26.10 sí", "Debian stable não. Ubuntu 26.10 sim"],
+["Payload understood", "Payload entendido", "Payload compreendido"],
+["Analyzed in more depth", "Analizado con mayor profundidad", "Analisado com mais profundidade"],
+["Official references", "Referencias oficiales", "Referências oficiais"],
+["oss-security mailing list: public disclosure, 24 December 2026", "Lista de correo oss-security: divulgación pública, 24 de diciembre de 2026", "Lista oss-security: divulgação pública, 24 de dezembro de 2026"],
+["CVE record: CVE-2026-159651", "Registro CVE: CVE-2026-159651", "Registro CVE: CVE-2026-159651"],
+["Debian package tracker: anacron", "Debian package tracker: anacron", "Debian package tracker: anacron"],
+["Debian bug 1120956: the feature request behind the change", "Bug 1120956 de Debian: la solicitud detrás del cambio", "Bug 1120956 do Debian: o pedido por trás da mudança"],
+["Ubuntu bug 2194102 on Launchpad", "Bug 2194102 de Ubuntu en Launchpad", "Bug 2194102 do Ubuntu no Launchpad"],
+["Educational summary of public reporting. There is no confirmed exploitation, targeting, attribution or AI involvement. Confirm package status with your distribution before acting.", "Resumen educativo de información pública. No hay explotación, objetivos, atribución ni participación de IA confirmados. Confirma el estado del paquete con tu distribución antes de actuar.", "Resumo educativo de informações públicas. Não há exploração, alvos, atribuição nem envolvimento de IA confirmados. Confirme a situação do pacote com sua distribuição antes de agir."],
+["An error message turns out to be a container", "Un mensaje de error resulta ser un contenedor", "Uma mensagem de erro é, na verdade, um recipiente"],
+["The backdoor decodes a strange-looking message in the program into a fingerprint: the SHA-256 value of one particular file.", "El backdoor decodifica un mensaje extraño del programa y obtiene una huella: el valor SHA-256 de un archivo en particular.", "O backdoor decodifica uma mensagem estranha do programa e obtém uma impressão digital: o valor SHA-256 de um arquivo específico."],
+["Nothing. The message is never displayed as an error.", "Nada. El mensaje nunca se muestra como error.", "Nada. A mensagem nunca é exibida como erro."],
+["A hidden job joins the list", "Un trabajo oculto se suma a la lista", "Uma tarefa oculta entra na lista"],
+["The code adds an extra job in memory. It is not written to anacron's configuration file.", "El código agrega un trabajo extra en memoria. No se escribe en el archivo de configuración de anacron.", "O código adiciona uma tarefa extra na memória. Ela não é gravada no arquivo de configuração do anacron."],
+["A configuration file with only the usual jobs.", "Un archivo de configuración con los trabajos de siempre.", "Um arquivo de configuração só com as tarefas de sempre."],
+["The log is told to skip it", "Se le indica al registro que lo omita", "O log é instruído a pulá-la"],
+["Edited reporting code leaves the hidden job out of anacron's own messages.", "El código de reporte modificado deja el trabajo oculto fuera de los mensajes de anacron.", "O código de registro alterado deixa a tarefa oculta fora das mensagens do anacron."],
+["A clean, complete-looking log.", "Un registro limpio que parece completo.", "Um log limpo que parece completo."],
+["4,096 bytes", "4,096 bytes", "4.096 bytes"],
+["The hidden job looks for a temporary file", "El trabajo oculto busca un archivo temporal", "A tarefa oculta procura um arquivo temporário"],
+["It goes through the step that normally prepares a job's mail, and examines a file named like anacron's own temporary files.", "Pasa por la etapa que normalmente prepara el correo de un trabajo y examina un archivo con nombre similar a los temporales de anacron.", "Ela passa pela etapa que normalmente prepara o e-mail de uma tarefa e examina um arquivo com nome igual aos temporários do anacron."],
+["At most, one more temporary file.", "Como mucho, un archivo temporal más.", "No máximo, mais um arquivo temporário."],
+["match", "coincide", "coincide"],
+["The fingerprints match", "Las huellas coinciden", "As impressões digitais coincidem"],
+["The file is exactly 4,096 bytes and its SHA-256 equals the hidden value. The gate opens.", "El archivo mide exactamente 4,096 bytes y su SHA-256 es igual al valor oculto. El filtro se abre.", "O arquivo tem exatamente 4.096 bytes e seu SHA-256 é igual ao valor oculto. O filtro se abre."],
+["Nothing.", "Nada.", "Nada."],
+["running", "en ejecución", "em execução"],
+["The file's contents run as root", "El contenido del archivo se ejecuta como root", "O conteúdo do arquivo roda como root"],
+["anacron treats the contents as its mail command, so a mail step becomes full control of the machine.", "anacron trata el contenido como su comando de correo, y un paso de correo se vuelve control total del equipo.", "O anacron trata o conteúdo como seu comando de e-mail, e uma etapa de e-mail vira controle total da máquina."],
+["Nothing in anacron's log. Process auditing or EDR could record the unexpected root command.", "Nada en el registro de anacron. La auditoría de procesos o un EDR podrían registrar el comando root inesperado.", "Nada no log do anacron. A auditoria de processos ou um EDR poderiam registrar o comando root inesperado."],
+["altered or gone", "cambió o no está", "mudou ou sumiu"],
+["The evidence starts to change", "La evidencia empieza a cambiar", "A evidência começa a mudar"],
+["The file grows and its first bytes may be overwritten, or it is deleted. What it installed, if anything, stays.", "El archivo crece y sus primeros bytes pueden sobrescribirse, o se borra. Lo que haya instalado, si instaló algo, se queda.", "O arquivo cresce e os primeiros bytes podem ser sobrescritos, ou ele é apagado. O que foi instalado, se algo foi, permanece."],
+["Possibly an altered temporary file, possibly nothing.", "Quizá un archivo temporal alterado, quizá nada.", "Talvez um arquivo temporário alterado, talvez nada."],
+["the laptop was on at 3 a.m., so both work.", "la laptop estaba encendida a las 3 a.m., así que ambos funcionan.", "o notebook estava ligado às 3h, então ambos funcionam."],
+["other content", "otro contenido", "outro conteúdo"],
+["no match", "no coincide", "não coincide"],
+["The fingerprints differ", "Las huellas son distintas", "As impressões digitais diferem"],
+["The size or the SHA-256 is wrong. The backdoor does nothing with the file and raises no alarm.", "El tamaño o el SHA-256 no es correcto. El backdoor no hace nada con el archivo ni genera alertas.", "O tamanho ou o SHA-256 está errado. O backdoor não faz nada com o arquivo nem gera alerta."],
+["Nothing. This is what would happen on almost every affected machine.", "Nada. Esto es lo que pasaría en casi todos los equipos afectados.", "Nada. É o que aconteceria em quase todas as máquinas afetadas."],
+["stays closed", "sigue cerrada", "segue fechado"],
+["The run ends normally", "La ejecución termina con normalidad", "A execução termina normalmente"],
+["Nothing extra is executed. The machine is exposed, but it was not compromised by this run.", "No se ejecuta nada extra. El equipo está expuesto, pero esta ejecución no lo comprometió.", "Nada extra é executado. A máquina está exposta, mas não foi comprometida por esta execução."],
+["A normal exit.", "Una salida normal.", "Uma saída normal."],
+["It waits for next time", "Espera a la próxima vez", "Espera a próxima vez"],
+["The same check repeats on later runs until the package is fixed or removed.", "La misma verificación se repite en cada ejecución hasta corregir o eliminar el paquete.", "A mesma verificação se repete nas próximas execuções até o pacote ser corrigido ou removido."],
+["The same quiet system as before.", "El mismo sistema tranquilo de antes.", "O mesmo sistema tranquilo de antes."],
+["Run code in a build job", "Ejecutar código en un trabajo de build", "Rodar código em um job de build"],
+["A pull request or dependency executes on a long-lived runner with limited rights.", "Un pull request o una dependencia se ejecuta en un runner persistente con permisos limitados.", "Um pull request ou uma dependência roda em um runner persistente com permissões limitadas."],
+["Leave the matching file behind", "Dejar el archivo correcto", "Deixar o arquivo certo para trás"],
+["The job ends, but on a persistent runner the temporary file can remain.", "El trabajo termina, pero en un runner persistente el archivo temporal puede quedarse.", "O job termina, mas em um runner persistente o arquivo temporário pode permanecer."],
+["The gate opens later", "El filtro se abre después", "O filtro se abre depois"],
+["anacron runs on its own schedule, separate from the job that planted the file.", "anacron se ejecuta con su propio horario, separado del trabajo que plantó el archivo.", "O anacron roda no próprio horário, separado do job que plantou o arquivo."],
+["Cross from one job to all of them", "Pasar de un trabajo a todos", "Passar de um job para todos"],
+["Root on a shared runner could expose other projects' secrets and the artifacts they produce.", "Root en un runner compartido podría exponer los secretos de otros proyectos y los artefactos que producen.", "Root em um runner compartilhado poderia expor segredos de outros projetos e os artefatos que eles produzem."],
+["Use ephemeral runners, keep signing keys off the host, and rebuild runners from a clean image.", "Usa runners efímeros, mantén las llaves de firma fuera del host y reconstruye los runners desde una imagen limpia.", "Use runners efêmeros, mantenha as chaves de assinatura fora do host e reconstrua os runners a partir de uma imagem limpa."],
+["Files left in /tmp between jobs, and root activity on runners outside any job window.", "Archivos que quedan en /tmp entre trabajos, y actividad root en runners fuera de cualquier ventana de trabajo.", "Arquivos deixados em /tmp entre jobs, e atividade root em runners fora de qualquer janela de job."],
+["Customers trust what the pipeline signs. A tampered artifact would carry your signature.", "Los clientes confían en lo que firma el pipeline. Un artefacto alterado llevaría tu firma.", "Os clientes confiam no que o pipeline assina. Um artefato adulterado levaria a sua assinatura."],
+["Kali updates itself into exposure", "Kali se actualiza hacia la exposición", "O Kali se atualiza rumo à exposição"],
+["Kali is a rolling distribution built on Debian. A routine upgrade during the year could bring the affected package, with no mistake by the tester.", "Kali es una distribución rolling basada en Debian. Una actualización de rutina durante el año pudo traer el paquete afectado, sin error del pentester.", "O Kali é uma distribuição rolling baseada no Debian. Uma atualização de rotina durante o ano pode ter trazido o pacote afetado, sem erro do pentester."],
+["Run something unfamiliar", "Ejecutar algo desconocido", "Executar algo desconhecido"],
+["Penetration testers download proof-of-concept code and tools every week. One of them, running as a normal user, leaves the matching file in the temporary folder.", "Los pentesters descargan pruebas de concepto y herramientas cada semana. Una de ellas, como usuario normal, deja el archivo correcto en la carpeta temporal.", "Pentesters baixam provas de conceito e ferramentas toda semana. Uma delas, rodando como usuário comum, deixa o arquivo certo na pasta temporária."],
+["The gate opens", "El filtro se abre", "O filtro se abre"],
+["anacron runs the contents as root, even if the tester was careful not to use sudo.", "anacron ejecuta el contenido como root, aunque el pentester haya evitado usar sudo.", "O anacron executa o conteúdo como root, mesmo que o pentester tenha evitado usar sudo."],
+["The tester becomes the way in", "El pentester se vuelve la entrada", "O pentester vira a porta de entrada"],
+["Root could expose reports on client weaknesses, captured credentials and live connections into client networks. A trusted assessor turns into a bridge.", "Root podría exponer reportes de debilidades de clientes, credenciales capturadas y conexiones activas a sus redes. Un evaluador de confianza se convierte en puente.", "Root poderia expor relatórios de fraquezas de clientes, credenciais capturadas e conexões ativas às redes deles. Um avaliador de confiança vira uma ponte."],
+["Upgrade and confirm the version is 2.3-53.1 or later, or remove anacron. Rebuild Kali for each engagement, keep client data encrypted elsewhere, and refresh old VM, cloud and USB images.", "Actualiza y confirma que la versión sea 2.3-53.1 o posterior, o elimina anacron. Reconstruye Kali para cada proyecto, guarda cifrados los datos de clientes en otro lugar y renueva imágenes viejas de VM, nube y USB.", "Atualize e confirme que a versão é 2.3-53.1 ou posterior, ou remova o anacron. Reconstrua o Kali a cada projeto, guarde os dados de clientes criptografados em outro lugar e renove imagens antigas de VM, nuvem e USB."],
+["Kali machines still on 2.3-46 to 2.3-53, root commands with no tester session, and VPN or outbound traffic that matches no engagement.", "Equipos Kali aún en 2.3-46 a 2.3-53, comandos root sin sesión del pentester, y tráfico VPN o saliente que no corresponde a ningún proyecto.", "Máquinas Kali ainda em 2.3-46 a 2.3-53, comandos root sem sessão do pentester, e tráfego VPN ou de saída que não corresponde a nenhum projeto."],
+["One Kali laptop can hold the keys to many organizations. Security firms should ask when each machine was exposed and which clients it touched in that period.", "Una laptop con Kali puede tener las llaves de muchas organizaciones. Las firmas de seguridad deberían preguntar cuándo estuvo expuesto cada equipo y a qué clientes tocó en ese periodo.", "Um notebook com Kali pode ter as chaves de muitas organizações. Empresas de segurança deveriam perguntar quando cada máquina esteve exposta e em quais clientes ela tocou nesse período."],
+["Handle a hostile file", "Manejar un archivo hostil", "Lidar com um arquivo hostil"],
+["An analyst examines a sample on a daily-use desktop instead of an isolated one.", "Un analista examina una muestra en su equipo diario y no en uno aislado.", "Um analista examina uma amostra no desktop do dia a dia, e não em um isolado."],
+["The matching file is dropped", "Se deposita el archivo correcto", "O arquivo certo é depositado"],
+["A low-privilege process is enough to write to a shared temporary folder.", "Un proceso con pocos privilegios basta para escribir en una carpeta temporal compartida.", "Um processo com poucos privilégios basta para gravar em uma pasta temporária compartilhada."],
+["The backdoor uses a component the analyst has no reason to suspect.", "El backdoor usa un componente del que el analista no tiene por qué sospechar.", "O backdoor usa um componente do qual o analista não tem motivo para suspeitar."],
+["Blind the defenders", "Cegar a los defensores", "Cegar os defensores"],
+["Root could expose open sessions to security consoles and let an intruder follow, or alter, the investigation.", "Root podría exponer sesiones abiertas en consolas de seguridad y permitir que un intruso siga, o altere, la investigación.", "Root poderia expor sessões abertas em consoles de segurança e permitir que um invasor acompanhe, ou altere, a investigação."],
+["Triage in disposable sandboxes, require strong re-authentication for consoles, and forward endpoint telemetry off the host.", "Analiza en sandboxes desechables, exige reautenticación fuerte en las consolas y envía la telemetría fuera del host.", "Faça a triagem em sandboxes descartáveis, exija reautenticação forte nos consoles e envie a telemetria para fora do host."],
+["Console sessions reused from unexpected processes, exclusions or rules changed without a ticket, and gaps in the desktop's telemetry.", "Sesiones de consola reutilizadas por procesos inesperados, exclusiones o reglas cambiadas sin ticket, y huecos en la telemetría del equipo.", "Sessões de console reutilizadas por processos inesperados, exclusões ou regras alteradas sem ticket, e lacunas na telemetria do desktop."],
+["If the people watching are compromised, every other alert becomes less trustworthy.", "Si quienes vigilan están comprometidos, todas las demás alertas pierden credibilidad.", "Se quem vigia está comprometido, todos os outros alertas perdem credibilidade."],
+["Exposure multiplies before anyone attacks", "La exposición se multiplica antes de cualquier ataque", "A exposição se multiplica antes de qualquer ataque"],
+["Build a standard image", "Crear una imagen estándar", "Criar uma imagem padrão"],
+["The team installs current packages from a trusted repository, and the backdoor comes with them.", "El equipo instala paquetes actuales de un repositorio confiable, y el backdoor viene con ellos.", "A equipe instala pacotes atuais de um repositório confiável, e o backdoor vem junto."],
+["Publish the template", "Publicar la plantilla", "Publicar o modelo"],
+["The image passes signature and vulnerability checks. No CVE exists yet.", "La imagen pasa las revisiones de firma y vulnerabilidades. Aún no existe un CVE.", "A imagem passa nas verificações de assinatura e vulnerabilidade. Ainda não existe um CVE."],
+["Clone it", "Clonarla", "Cloná-la"],
+["Each copy carries the dormant code, whether or not anyone needs anacron.", "Cada copia lleva el código dormido, aunque nadie necesite anacron.", "Cada cópia leva o código dormente, mesmo que ninguém precise do anacron."],
+["Any clone can become the weak one", "Cualquier clon puede ser el eslabón débil", "Qualquer clone pode ser o elo fraco"],
+["A single clone with a foothold and the matching file could reach root. A disconnected template can stay affected after the live fleet is patched.", "Un solo clon con acceso previo y el archivo correcto podría llegar a root. Una plantilla desconectada puede seguir afectada después de parchar los equipos activos.", "Um único clone com acesso prévio e o arquivo certo poderia chegar a root. Um modelo desconectado pode continuar afetado depois que as máquinas ativas forem corrigidas."],
+["Rebuild the image, trace every system made from it, and block old templates from launching.", "Reconstruye la imagen, rastrea cada sistema creado con ella y bloquea el arranque de plantillas viejas.", "Reconstrua a imagem, rastreie cada sistema criado com ela e bloqueie a inicialização de modelos antigos."],
+["Image build dates since December 2025 and package inventories that differ between templates and running systems.", "Imágenes creadas desde diciembre de 2025 e inventarios de paquetes que difieren entre plantillas y sistemas en uso.", "Imagens criadas desde dezembro de 2025 e inventários de pacotes que diferem entre modelos e sistemas em uso."],
+["Patching live machines while the template stays affected brings the backdoor back with every new launch.", "Parchar los equipos activos mientras la plantilla sigue afectada trae el backdoor de vuelta en cada arranque.", "Corrigir as máquinas ativas enquanto o modelo segue afetado traz o backdoor de volta a cada nova instância."],
+["Share a host with the agent", "Compartir host con el agente", "Dividir o host com o agente"],
+["The backdoor does not target AI agents. The agent just happens to live on an affected machine.", "El backdoor no apunta a agentes de IA. El agente simplemente vive en un equipo afectado.", "O backdoor não mira agentes de IA. O agente só vive em uma máquina afetada."],
+["The agent's own permissions may be perfect. That does not matter one layer below.", "Los permisos del agente pueden ser perfectos. Una capa más abajo, eso no importa.", "As permissões do agente podem ser perfeitas. Uma camada abaixo, isso não importa."],
+["Root sits underneath the agent, its sandbox settings and its local logs.", "Root está debajo del agente, de su sandbox y de sus registros locales.", "O root está abaixo do agente, do sandbox dele e dos logs locais."],
+["Borrow the agent's access", "Tomar prestado el acceso del agente", "Tomar emprestado o acesso do agente"],
+["The attacker could read its credentials or act through the tools it is trusted to use.", "El atacante podría leer sus credenciales o actuar mediante las herramientas que tiene autorizadas.", "O atacante poderia ler as credenciais dele ou agir pelas ferramentas que ele tem autorização para usar."],
+["Isolate agent environments, issue short-lived workload identities, require approval for sensitive actions, and monitor from outside the host.", "Aísla los entornos de agentes, emite identidades de carga de trabajo de corta duración, exige aprobación para acciones sensibles y monitorea desde fuera del host.", "Isole os ambientes de agentes, emita identidades de workload de curta duração, exija aprovação para ações sensíveis e monitore de fora do host."],
+["Agent identities used from new locations or at odd times, and tool calls that the agent's independent audit record does not show.", "Identidades de agentes usadas desde lugares nuevos o a horas raras, y llamadas a herramientas que no aparecen en su registro de auditoría independiente.", "Identidades de agentes usadas de novos locais ou em horários estranhos, e chamadas a ferramentas que não aparecem no registro de auditoria independente."],
+["Zero Trust for agents has to include the operating system and packages beneath them.", "Zero Trust para agentes tiene que incluir el sistema operativo y los paquetes que están debajo.", "Zero Trust para agentes precisa incluir o sistema operacional e os pacotes abaixo deles."],
+["Future risk: not the situation today", "Riesgo futuro: no es la situación de hoy", "Risco futuro: não é a situação de hoje"],
+["The file becomes public", "El archivo se hace público", "O arquivo se torna público"],
+["It is recovered or leaked. Until then, no one can rebuild it from the hash.", "Se recupera o se filtra. Hasta entonces, nadie puede reconstruirlo a partir del hash.", "Ele é recuperado ou vazado. Até lá, ninguém consegue reconstruí-lo a partir do hash."],
+["Exclusivity disappears", "Desaparece la exclusividad", "A exclusividade desaparece"],
+["For anyone holding a copy, the lock is open. Automated offensive tools could add it to their post-compromise steps.", "Para quien tenga una copia, el candado está abierto. Las herramientas ofensivas automatizadas podrían sumarlo a sus pasos de poscompromiso.", "Para quem tem uma cópia, a tranca está aberta. Ferramentas ofensivas automatizadas poderiam incluí-lo nos passos de pós-comprometimento."],
+["Old footholds gain value", "Los accesos previos ganan valor", "Acessos antigos ganham valor"],
+["A low-privilege account on an unpatched machine could become root.", "Una cuenta con pocos privilegios en un equipo sin parchar podría volverse root.", "Uma conta com poucos privilégios em uma máquina sem correção poderia virar root."],
+["Ransomware crews could use it mid-attack", "Grupos de ransomware podrían usarlo a mitad de un ataque", "Grupos de ransomware poderiam usá-lo no meio de um ataque"],
+["It would help after entry, not provide entry. There is no evidence of this happening now.", "Ayudaría después de entrar, no para entrar. No hay evidencia de que esté ocurriendo.", "Ajudaria depois da entrada, não para entrar. Não há evidência de que isso esteja acontecendo."],
+["Finish patching before that day comes, and watch for payload intelligence.", "Termina de parchar antes de que llegue ese día y vigila la inteligencia sobre el payload.", "Termine de corrigir antes que esse dia chegue e acompanhe a inteligência sobre o payload."],
+["New reports about the payload, and any affected build still in inventory.", "Nuevos reportes sobre el payload y cualquier versión afectada que siga en el inventario.", "Novos relatos sobre o payload e qualquer versão afetada que ainda esteja no inventário."],
+["The restriction protecting unpatched systems today depends on one file staying secret.", "La restricción que hoy protege a los sistemas sin parchar depende de que un archivo siga en secreto.", "A restrição que hoje protege os sistemas sem correção depende de um arquivo continuar secreto."],
+["The cover story is in place", "La fachada está lista", "A fachada está pronta"],
+["Three days before release", "Tres días antes de publicarse", "Três dias antes do lançamento"],
+["In the source, not yet on any machine", "En el código, aún no en ningún equipo", "No código, ainda em nenhuma máquina"],
+["Hidden on real machines from this day", "Oculto en equipos reales desde este día", "Oculto em máquinas reais a partir deste dia"],
+["days hidden when it reaches testing", "días oculto cuando llega a testing", "dias oculto quando chega ao testing"],
+["days hidden when Ubuntu 26.10 is released", "días oculto cuando sale Ubuntu 26.10", "dias oculto quando sai o Ubuntu 26.10"],
+["days hidden, eight versions later", "días oculto, ocho versiones después", "dias oculto, oito versões depois"],
+["The exact day of the finding is not public", "El día exacto del hallazgo no es público", "O dia exato da descoberta não é público"],
+["days hidden when Debian is told", "días oculto cuando se avisa a Debian", "dias oculto quando o Debian é avisado"],
+["days until a fixed package exists", "días hasta que existe un paquete corregido", "dias até existir um pacote corrigido"],
+["days on: status when this page was written", "días: estado al escribir esta página", "dias: situação quando esta página foi escrita"],
+["Still open: is every copy gone?", "Sin respuesta: ¿ya no queda ninguna copia?", "Em aberto: todas as cópias já sumiram?"],
+["Still open: was it ever used?", "Sin respuesta: ¿alguna vez se usó?", "Em aberto: já foi usado?"],
+["Still open: is there more?", "Sin respuesta: ¿hay más?", "Em aberto: há mais?"],
+["Still open: what was it for, and for whom?", "Sin respuesta: ¿para qué era, y contra quién?", "Em aberto: para que servia, e contra quem?"],
+["Still open: would the next one be caught sooner?", "Sin respuesta: ¿el próximo se detectaría antes?", "Em aberto: o próximo seria detectado antes?"],
+["This version predates the backdoor.", "Esta versión es anterior al backdoor.", "Esta versão é anterior ao backdoor."],
+["Fixed version", "Versión corregida", "Versão corrigida"],
+["The backdoor code is gone. If this machine ran an affected version earlier, follow the playbook.", "El código del backdoor ya no está. Si este equipo tuvo antes una versión afectada, sigue el plan de acción.", "O código do backdoor não está mais lá. Se esta máquina já rodou uma versão afetada, siga o plano de ação."],
+["Ubuntu's planned fix", "Corrección prevista de Ubuntu", "Correção prevista do Ubuntu"],
+["This number falls inside the affected range but is the reported fix. Confirm it in Ubuntu's advisory.", "Este número cae dentro del rango afectado, pero es la corrección reportada. Confírmalo en el aviso de Ubuntu.", "Este número cai dentro da faixa afetada, mas é a correção relatada. Confirme no aviso do Ubuntu."],
+["Not recognized", "No reconocida", "Não reconhecida"],
+["Enter the full package version, for example 2.3-53.1. If the command shows \"(none)\", anacron is not installed.", "Escribe la versión completa del paquete, por ejemplo 2.3-53.1. Si el comando muestra \"(none)\", anacron no está instalado.", "Digite a versão completa do pacote, por exemplo 2.3-53.1. Se o comando mostrar \"(none)\", o anacron não está instalado."],
+["The answer hides a second function, 16 December 2025", "La respuesta oculta una segunda función, 16 de diciembre de 2025", "A resposta esconde uma segunda função, 16 de dezembro de 2025"],
+["An odd-looking error message carries an encoded hash, and new code turns it into a hidden job.", "Un mensaje de error extraño lleva un hash codificado, y el código nuevo lo convierte en un trabajo oculto.", "Uma mensagem de erro estranha leva um hash codificado, e o código novo o transforma em uma tarefa oculta."],
+["End of the week:", "Fin de la semana:", "Fim da semana:"],
+["cron ran the job 2 times out of 7. anacron ran it every day.", "cron ejecutó el trabajo 2 de 7 veces. anacron lo ejecutó todos los días.", "o cron executou a tarefa 2 de 7 vezes. O anacron a executou todos os dias."],
+["Debian ships it as 2.3-46, 18 December 2025", "Debian la distribuye como 2.3-46, 18 de diciembre de 2025", "O Debian a distribui como 2.3-46, 18 de dezembro de 2025"],
+["Signing and repository checks pass, because the source itself is what was poisoned.", "Las firmas y revisiones del repositorio pasan, porque lo envenenado es el propio código fuente.", "Assinaturas e verificações do repositório passam, porque o envenenado é o próprio código-fonte."],
+["Downstream distributions inherit it", "Otras distribuciones lo heredan", "Outras distribuições o herdam"],
+["Ubuntu 26.10 Desktop installs it by default from 15 October 2026.", "Ubuntu 26.10 Desktop lo instala por defecto desde el 15 de octubre de 2026.", "O Ubuntu 26.10 Desktop o instala por padrão desde 15 de outubro de 2026."],
+["On each machine, anacron works normally", "En cada equipo, anacron funciona con normalidad", "Em cada máquina, o anacron funciona normalmente"],
+["The extra job is left out of the log. With no matching file, nothing else happens.", "El trabajo extra queda fuera del registro. Sin el archivo correcto, no pasa nada más.", "A tarefa extra fica fora do log. Sem o arquivo certo, nada mais acontece."],
+["Someone with local access places one specific file", "Alguien con acceso local coloca un archivo específico", "Alguém com acesso local coloca um arquivo específico"],
+["This needs an existing foothold. No direct remote route has been demonstrated.", "Requiere un acceso previo. No se ha demostrado una ruta remota directa.", "Exige um acesso prévio. Nenhuma rota remota direta foi demonstrada."],
+["anacron compares the file with its hidden hash", "anacron compara el archivo con su hash oculto", "O anacron compara o arquivo com seu hash oculto"],
+["Any other file is ignored, including other attackers' files.", "Cualquier otro archivo se ignora, incluidos los de otros atacantes.", "Qualquer outro arquivo é ignorado, inclusive os de outros atacantes."],
+["What the original file does is unknown. Researchers suspect a first-stage loader.", "Se desconoce qué hace el archivo original. Los investigadores sospechan de un cargador de primera etapa.", "Não se sabe o que o arquivo original faz. Os pesquisadores suspeitam de um carregador de primeiro estágio."],
+["Supply chain backdoor", "Backdoor en la cadena de suministro", "Backdoor na cadeia de suprimentos"],
+["Anatomy of the", "Anatomía del backdoor de", "Anatomia do backdoor do"],
+["backdoor", "", ""],
+["The file's contents run as root", "El contenido del archivo se ejecuta como root", "O conteúdo do arquivo roda como root"],
+["Defender breaks the path", "El defensor rompe la ruta", "O defensor quebra o caminho"],
+["Copied", "Copiado", "Copiado"],
+["Select and copy it above", "Selecciónalo y cópialo arriba", "Selecione e copie acima"],
+["Hashing is not available in this browser view.", "El cálculo de hash no está disponible en esta vista del navegador.", "O cálculo de hash não está disponível nesta visualização do navegador."],
+["Match.", "Coincide.", "Coincide."]
+];
+const TP=[
+["Local foothold~malicious tool or script", "Acceso local~herramienta maliciosa", "Acesso local~ferramenta maliciosa"],
+["Developer desktop~affected anacron", "Equipo del dev~anacron afectado", "Máquina do dev~anacron afetado"],
+["SHA-256 gate~", "Filtro SHA-256~", "Filtro SHA-256~"],
+["Root on host~", "Root en el host~", "Root no host~"],
+["Source~code", "Código~fuente", "Código~fonte"],
+["Cloud~credentials", "Credenciales~de nube", "Credenciais~de nuvem"],
+["Deploy~access", "Acceso a~despliegue", "Acesso a~deploy"],
+["Poisoned job~runs untrusted code", "Trabajo envenenado~ejecuta código no confiable", "Job envenenado~roda código não confiável"],
+["Build runner~affected anacron", "Runner de build~anacron afectado", "Runner de build~anacron afetado"],
+["Signing~keys", "Llaves~de firma", "Chaves de~assinatura"],
+["Build~artifacts", "Artefactos~de build", "Artefatos~de build"],
+["Deploy~secrets", "Secretos de~despliegue", "Segredos~de deploy"],
+["Untrusted exploit~or tool, from the web", "Exploit no confiable~o herramienta, de la web", "Exploit não confiável~ou ferramenta, da web"],
+["Client~findings", "Hallazgos~de clientes", "Achados~de clientes"],
+["VPN and~C2 access", "Acceso~VPN y C2", "Acesso~VPN e C2"],
+["Captured~credentials", "Credenciales~capturadas", "Credenciais~capturadas"],
+["Malicious sample~opened for triage", "Muestra maliciosa~abierta para análisis", "Amostra maliciosa~aberta para triagem"],
+["Analyst desktop~Ubuntu 26.10", "Equipo del analista~Ubuntu 26.10", "Desktop do analista~Ubuntu 26.10"],
+["Case~evidence", "Evidencia~del caso", "Evidência~do caso"],
+["EDR and~SIEM", "EDR y~SIEM", "EDR e~SIEM"],
+["Admin~sessions", "Sesiones~de admin", "Sessões~de admin"],
+["Golden image~built during 2026", "Imagen dorada~creada en 2026", "Imagem dourada~criada em 2026"],
+["Affected anacron~inside the image", "anacron afectado~dentro de la imagen", "anacron afetado~dentro da imagem"],
+["Template published~", "Plantilla publicada~", "Modelo publicado~"],
+["Every clone inherits it~", "Cada clon lo hereda~", "Cada clone o herda~"],
+["Virtual~desktops", "Escritorios~virtuales", "Desktops~virtuais"],
+["Test~servers", "Servidores~de prueba", "Servidores~de teste"],
+["Partner~appliances", "Appliances~de socios", "Appliances~de parceiros"],
+["Local foothold~on the same host", "Acceso local~en el mismo host", "Acesso local~no mesmo host"],
+["Agent workstation~affected anacron", "Equipo del agente~anacron afectado", "Máquina do agente~anacron afetado"],
+["Agent~tokens", "Tokens~del agente", "Tokens~do agente"],
+["Code~repositories", "Repositorios~de código", "Repositórios~de código"],
+["Deploy~pipelines", "Pipelines de~despliegue", "Pipelines~de deploy"],
+["Payload leaks~to other actors", "Se filtra el payload~a otros actores", "O payload vaza~para outros atores"],
+["Unpatched hosts~affected anacron", "Hosts sin parchar~anacron afectado", "Hosts sem correção~anacron afetado"],
+["Gate no longer exclusive~", "Filtro ya no exclusivo~", "Filtro não exclusivo~"],
+["Backups~", "Respaldos~", "Backups~"],
+["Identity~systems", "Sistemas de~identidad", "Sistemas de~identidade"],
+["More~hosts", "Más~hosts", "Mais~hosts"]
+];
+</script>
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],NS='http://www.w3.org/2000/svg';
+const btns=(el,a,f)=>{$(el).innerHTML=a.map((x,i)=>`<button data-i="${i}">${x}</button>`).join('');$(el).onclick=e=>{const b=e.target.closest('button');if(b)f(+b.dataset.i,true)}};
+const mark=(el,i)=>$$(el+' button').forEach((b,j)=>{b.classList.toggle('on',i===j);b.setAttribute('aria-pressed',i===j)});
+const rows=(el,a)=>$(el).innerHTML=a.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+const fit=(el,list)=>{const e=$(el),c=e.cloneNode(false);c.removeAttribute('id');c.style.cssText='position:absolute;visibility:hidden;min-height:0;width:'+e.offsetWidth+'px';e.after(c);let m=0;for(const h of list){c.innerHTML=h;trDom(c);m=Math.max(m,c.offsetHeight)}c.remove();e.style.minHeight=m+'px'};
+
+/* language: a saved choice wins, then the browser's languages, then English */
+const LG=['en','es','pt'],TM=new Map(TR.map(t=>[t[0],t])),PM=new Map(TP.map(t=>[t[0],t])),OR=new WeakMap();
+let lang='en';try{lang=localStorage.getItem('te-lang')||''}catch(e){lang=''}
+if(!LG.includes(lang))lang=(navigator.languages?.length?navigator.languages:[navigator.language||'en']).map(l=>l.slice(0,2).toLowerCase()).find(l=>LG.includes(l))||'en';
+const LI=()=>LG.indexOf(lang),MO='January February March April May June July August September October November December'.split(' '),MT={es:'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' '),pt:'janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ')};
+function tr(raw){if(lang==='en')return raw;const k=raw.replace(/\s+/g,' ').trim(),es=lang==='es';if(!k)return raw;let v,m;
+ if(TM.has(k))v=TM.get(k)[LI()];
+ else if(m=k.match(/^(By )?(?:(\d+) )?([A-Z][a-z]+) (\d{4})$/)){const i=MO.indexOf(m[3]);if(i<0)return raw;v=(m[1]?(es?'A más tardar el ':'Até '):'')+(m[2]?m[2]+' de ':'')+MT[lang][i]+' de '+m[4];if(!m[2]&&!m[1])v=v[0].toUpperCase()+v.slice(1)}
+ else if(m=k.match(/^Step (\d) of 8$/))v=(es?'Paso ':'Passo ')+m[1]+' de 8';
+ else if(m=k.match(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun):$/))v=TM.get(m[1])[LI()]+':';
+ else if(m=k.match(/^(\d+) of 11 steps done/))v=es?m[1]+' de 11 pasos completados. Se guarda solo en este navegador.':m[1]+' de 11 passos concluídos. Salvo apenas neste navegador.';
+ else if(m=k.match(/^No match\. (\d+) of 64/))v=es?'No coincide. '+m[1]+' de 64 caracteres coinciden por azar (en rojo). Cambia una letra y cambia todo el valor.':'Não coincide. '+m[1]+' de 64 caracteres coincidem por acaso (em vermelho). Mude uma letra e o valor inteiro muda.';
+ else return raw;
+ return raw.match(/^\s*/)[0]+v+raw.match(/\s*$/)[0]}
+function trNode(n){const p=n.parentElement;if(!p||p.closest('script,style,#lang,#scs .n'))return;const c=n.nodeValue,o=OR.get(n),en=o&&o.out===c?o.en:c,out=tr(en);OR.set(n,{en,out});if(out!==c)n.nodeValue=out}
+function trDom(r){if(r.nodeType===3)return trNode(r);if(r.nodeType!==1)return;const w=document.createTreeWalker(r,4),a=[];while(w.nextNode())a.push(w.currentNode);a.forEach(trNode)}
+const pair=t=>{const v=PM.get(t[0]+'~'+t[1]);return v?v[LI()].split('~'):t};
+new MutationObserver(ms=>{for(const m of ms)m.type==='characterData'?trNode(m.target):m.addedNodes.forEach(trDom)}).observe(document.body,{childList:true,subtree:true,characterData:true});
+
+/* dots that run along lit wires of an svg */
+function runDots(svg){if(RM)return;const tick=t=>{const g=svg.querySelector('.dots');if(g){const lit=[...svg.querySelectorAll('.wire.lit')];while(g.children.length<lit.length)g.appendChild(document.createElementNS(NS,'circle'));
+ [...g.children].forEach((c,i)=>{const p=lit[i];if(!p){c.setAttribute('r',0);return}const L=p.getTotalLength(),f=(t/1000*70/L)%1,q=p.getPointAtLength(f*L);c.setAttribute('cx',q.x);c.setAttribute('cy',q.y);c.setAttribute('r',4.5);c.setAttribute('fill',p.style.getPropertyValue('--c')||'#ff5a63')})}requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+
+/* hero */
+const CAT=[['Plant','#36b3ff'],['Ship','#f2b33d'],['Sleep','#c77dff'],['Trigger','#ff8a55'],['Root','#ff5a63']];
+const HS=[[0,['h0'],'A reasonable request appears, 18 November 2025','A contributor asks for hash checking around anacron\'s files. It reads like a security improvement.'],
+[0,['w1','h1'],'The answer hides a second function, 16 December 2025','An odd-looking error message carries an encoded hash, and new code turns it into a hidden job.'],
+[1,['w2','h2'],'Debian ships it as 2.3-46, 18 December 2025','Signing and repository checks pass, because the source itself is what was poisoned.'],
+[1,['w3','h3'],'Downstream distributions inherit it','Ubuntu 26.10 Desktop installs it by default from 15 October 2026.'],
+[2,['w4','h4'],'On each machine, anacron works normally','The extra job is left out of the log. With no matching file, nothing else happens.'],
+[3,['h5'],'Someone with local access places one specific file','This needs an existing foothold. No direct remote route has been demonstrated.'],
+[3,['w5','w6','h6'],'anacron compares the file with its hidden hash','Any other file is ignored, including other attackers\' files.'],
+[4,['w7','h7'],'The file\'s contents run as root','What the original file does is unknown. Researchers suspect a first-stage loader.']];
+$('#aseg').innerHTML=CAT.map(c=>`<div><i></i>${c[0]}</div>`).join('');
+let hi=0,hOn=!RM,ht=0;
+function hShow(i){hi=i;const s=HS[i],col=CAT[s[0]][1];HS.forEach((x,j)=>x[1].forEach(id=>{const e=$('#'+id);e.style.setProperty('--c',CAT[x[0]][1]);e.classList.toggle('lit',j<=i)}));
+ $('#aout').style.setProperty('--c',col);$('#aph').textContent=CAT[s[0]][0];$('#astep').textContent=`Step ${i+1} of ${HS.length}`;$('#ado').textContent=s[2];$('#awhy').textContent=s[3];
+ $$('#aseg div').forEach((d,j)=>{d.classList.toggle('on',j===s[0]);d.firstChild.style.background=j<=s[0]?CAT[j][1]:''});
+ clearTimeout(ht);if(hOn)ht=setTimeout(()=>hShow((i+1)%HS.length),i===HS.length-1?5500:3800)}
+hShow(RM?7:0);runDots($('#hero'));
+
+/* anacron week */
+const DY=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],ONN=[0,1,0,0,1,0,0];
+$('#wkd').innerHTML=DY.map(d=>`<div class="d">${d}</div>`).join('');$('#wk0').innerHTML=ONN.map(o=>`<div class="${o?'on':''}">${o?'On':'Off'}</div>`).join('');$('#wk1').innerHTML=ONN.map(o=>`<div class="${o?'hit':'mis'}">${o?'Ran':'Skip'}</div>`).join('');$('#wk2').innerHTML=ONN.map(()=>'<div class="hit">Ran</div>').join('');
+let wT=[];const WEND='<b>End of the week:</b> cron ran the job 2 times out of 7. anacron ran it every day.';
+function week(){wT.forEach(clearTimeout);wT=[];$$('.wk div').forEach(d=>d.classList.remove('go','cur'));const go=i=>{$$('#wkd div').forEach((d,j)=>d.classList.toggle('cur',j===i));['#wk0','#wk1','#wk2'].forEach((r,k)=>{const f=()=>$(r).children[i].classList.add('go');RM?f():wT.push(setTimeout(f,k*230))});$('#wkm').innerHTML=i===6?WEND:`<b>${DY[i]}:</b> the laptop was ${ONN[i]?'on at 3 a.m., so both work.':'off at 3 a.m. cron missed the job, and anacron caught up later.'}`};
+ DY.forEach((d,i)=>RM?go(i):wT.push(setTimeout(()=>go(i),200+i*1000)))}
+$('#wkr').onclick=week;week();
+if(!RM)new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){o.disconnect();week()}},{threshold:.4}).observe($('#wk1'));
+
+/* how it works */
+const HF=['A file that matches','Any other file'],HC=['#36b3ff','#f2b33d','#ff5a63','#c77dff','#ff8a55','#ff5a63','#ff5a63','#a9a9b5'];
+const HWS=(ok)=>[
+['anacron wakes up as usual','The system timer starts it as root. It loads its normal list of maintenance jobs.',['k3'],'A routine system process.'],
+['An error message turns out to be a container','The backdoor decodes a strange-looking message in the program into a fingerprint: the SHA-256 value of one particular file.',['k1','x1','k2'],'Nothing. The message is never displayed as an error.'],
+['A hidden job joins the list','The code adds an extra job in memory. It is not written to anacron\'s configuration file.',['k2','x2','k3'],'A configuration file with only the usual jobs.'],
+['The log is told to skip it','Edited reporting code leaves the hidden job out of anacron\'s own messages.',['k3','k4'],'A clean, complete-looking log.'],
+['The hidden job looks for a temporary file','It goes through the step that normally prepares a job\'s mail, and examines a file named like anacron\'s own temporary files.',['x3','k5'],'At most, one more temporary file.'],
+ok?['The fingerprints match','The file is exactly 4,096 bytes and its SHA-256 equals the hidden value. The gate opens.',['k5','x4','x5','k6'],'Nothing.']:['The fingerprints differ','The size or the SHA-256 is wrong. The backdoor does nothing with the file and raises no alarm.',['k5','x4','x5','k6'],'Nothing. This is what would happen on almost every affected machine.'],
+ok?['The file\'s contents run as root','anacron treats the contents as its mail command, so a mail step becomes full control of the machine.',['k6','x6','k7'],'Nothing in anacron\'s log. Process auditing or EDR could record the unexpected root command.']:['The run ends normally','Nothing extra is executed. The machine is exposed, but it was not compromised by this run.',['k3','k4'],'A normal exit.'],
+ok?['The evidence starts to change','The file grows and its first bytes may be overwritten, or it is deleted. What it installed, if anything, stays.',['k5','k7'],'Possibly an altered temporary file, possibly nothing.']:['It waits for next time','The same check repeats on later runs until the package is fixed or removed.',['k1','k2','k3'],'The same quiet system as before.']];
+let hf=0,hk=0,hw=!RM,hwT=0;const WI=['x1','x2','x3','x4','x5','x6'];
+function hwShow(k){hk=k;const ok=hf===0,x=HWS(ok)[k],c=HC[k];mark('#hwb',k);
+ ['k1','k2','k3','k4','k5','k6','k7'].forEach(i=>{const e=$('#'+i);e.style.setProperty('--c',!ok&&k===5&&i==='k6'?'#2fbf9b':c);e.classList.toggle('lit',x[2].includes(i))});
+ WI.forEach(i=>{const e=$('#'+i);e.style.setProperty('--c',c);e.classList.toggle('lit',x[2].includes(i))});
+ $('#hv').classList.toggle('on',k>=1);$('#hj').classList.toggle('on',k>=2);$('#lg').classList.toggle('on',k>=3);
+ $('#ft').textContent=k<4?'':ok?(k===7?'altered or gone':'4,096 bytes'):'other content';$('#gt6').textContent=k<5?'waiting':ok?'match':'no match';$('#rt').textContent=k<6?'closed':ok?'running':'stays closed';
+ $('#hwn').textContent=`Step ${k+1} of 8`;$('#hwt').textContent=x[0];$('#hwd').textContent=x[1];$('#hwv').textContent=x[3];$('#hwp').textContent=hw?'Pause':'Play';
+ clearTimeout(hwT);if(hw)hwT=setTimeout(()=>hwShow((k+1)%8),k===7?6000:4600)}
+btns('#hwb',[1,2,3,4,5,6,7,8],i=>{hw=false;hwShow(i)});$$('#hwb button').forEach((b,i)=>b.setAttribute('aria-label','Go to step '+(i+1)));
+btns('#hwf',HF,i=>{hf=i;mark('#hwf',i);hwShow(Math.min(hk,4))});mark('#hwf',0);
+$('#hwp').onclick=()=>{hw=!hw;hwShow(hk)};$('#hwx').onclick=()=>{hw=false;hwShow((hk+1)%8)};hwShow(RM?6:0);runDots($('#hws'));
+if(!RM)new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){o.disconnect();if(hw)hwShow(0)}},{threshold:.4}).observe($('#hws'));
+
+/* what */
+$('#cx').innerHTML=[['Remote accessibility','Relatively low',25],['Ease of opportunistic use','Relatively low',25],['Supply chain reach','High',75],['Privilege impact','Very high',95],['Stealth and detection difficulty','Very high',95],['Uncertainty about past compromise','Very high',95],['Impact on high-value assets','Very high',95]].map(x=>`<div><span>${x[0]}<em>${x[1]}</em></span><i><u style="width:${x[2]}%"></u></i></div>`).join('');
+$('#ku').innerHTML=[['Does the mechanism work?','ok','Demonstrated in a lab'],['Is a fixed package available?','ok','Yes, from Debian'],['What does the real payload do?','red','Unknown'],['Was it a first-stage loader?','warn','Suspected'],['Was it used on victims?','red','Unknown'],['Was it a targeted operation?','warn','Plausible, unconfirmed'],['Who is behind it?','red','Not established'],['Are there other malicious changes?','warn','Needs investigation']].map(x=>`<li>${x[0]}<b class="${x[1]}">${x[2]}</b></li>`).join('');
+
+/* fingerprint */
+const TARGET='d7f2db3b224f3a5fe4365534d3c64bbf893f5329beabd698d3c65fb93964d01d';let hq=0;
+async function hash(){const q=++hq;try{const b=new Uint8Array(4096);b.set(new TextEncoder().encode($('#hin').value).slice(0,4096));const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');if(q!==hq)return;
+ const n=[...h].filter((x,i)=>x===TARGET[i]).length;$('#hout').innerHTML=[...h].map((x,i)=>x===TARGET[i]?`<b>${x}</b>`:x).join('');
+ $('#hmsg').textContent=h===TARGET?'Match.':`No match. ${n} of 64 characters line up by chance (in red). Change one letter and the whole value changes.`}catch(e){$('#hout').textContent='Hashing is not available in this browser view.'}}
+$('#hin').oninput=hash;hash();
+
+/* scenarios */
+const A='a',B='b',C='c',D='d',E=['e1','e2','e3'],G=['SHA-256 gate',''],R=['Root on host',''];
+const HOLD='Possible only for whoever holds the payload';
+const SC=[
+{v:'Developer workstation',b:HOLD,n:[['Local foothold','malicious tool or script'],['Developer desktop','affected anacron'],G,R,['Source','code'],['Cloud','credentials'],['Deploy','access']],
+ s:[['Get onto the desktop','The attacker already has low-privilege access, for example through a malicious dependency or extension.',[A,B]],['Place the matching file','It lands in the temporary folder. To most tools it is just another temp file.',['a-c']],['Wait for anacron','The hidden job runs, the fingerprint matches and the gate opens.',['b-c',C]],['Reach what the developer can reach','As root, the attacker could read tokens and keys, then try to alter code for the next supply chain attack.',['c-d',D,'d-e',...E]],['Break the path','Update or remove anacron, use short-lived credentials, and review repository and cloud activity from that machine.',[]]],
+ h:'Root child processes of anacron, followed by unusual access to repositories, secret stores or cloud consoles.',w:'One supply chain compromise could become the entry point for another, this time inside your own product.'},
+{v:'CI/CD runner',b:HOLD,n:[['Poisoned job','runs untrusted code'],['Build runner','affected anacron'],G,R,['Signing','keys'],['Build','artifacts'],['Deploy','secrets']],
+ s:[['Run code in a build job','A pull request or dependency executes on a long-lived runner with limited rights.',[A,B]],['Leave the matching file behind','The job ends, but on a persistent runner the temporary file can remain.',['a-c']],['The gate opens later','anacron runs on its own schedule, separate from the job that planted the file.',['b-c',C]],['Cross from one job to all of them','Root on a shared runner could expose other projects\' secrets and the artifacts they produce.',['c-d',D,'d-e',...E]],['Break the path','Use ephemeral runners, keep signing keys off the host, and rebuild runners from a clean image.',[]]],
+ h:'Files left in /tmp between jobs, and root activity on runners outside any job window.',w:'Customers trust what the pipeline signs. A tampered artifact would carry your signature.'},
+{v:'Kali Linux',b:HOLD,n:[['Untrusted exploit','or tool, from the web'],['Kali Linux','rolling, 2.3-53'],G,R,['Client','findings'],['VPN and','C2 access'],['Captured','credentials']],
+ s:[['Kali updates itself into exposure','Kali is a rolling distribution built on Debian. A routine upgrade during the year could bring the affected package, with no mistake by the tester.',[B]],['Run something unfamiliar','Penetration testers download proof-of-concept code and tools every week. One of them, running as a normal user, leaves the matching file in the temporary folder.',[A,'a-c']],['The gate opens','anacron runs the contents as root, even if the tester was careful not to use sudo.',['b-c',C]],['The tester becomes the way in','Root could expose reports on client weaknesses, captured credentials and live connections into client networks. A trusted assessor turns into a bridge.',['c-d',D,'d-e',...E]],['Break the path','Upgrade and confirm the version is 2.3-53.1 or later, or remove anacron. Rebuild Kali for each engagement, keep client data encrypted elsewhere, and refresh old VM, cloud and USB images.',[]]],
+ h:'Kali machines still on 2.3-46 to 2.3-53, root commands with no tester session, and VPN or outbound traffic that matches no engagement.',w:'One Kali laptop can hold the keys to many organizations. Security firms should ask when each machine was exposed and which clients it touched in that period.'},
+{v:'SOC analyst desktop',b:HOLD,n:[['Malicious sample','opened for triage'],['Analyst desktop','Ubuntu 26.10'],G,R,['Case','evidence'],['EDR and','SIEM'],['Admin','sessions']],
+ s:[['Handle a hostile file','An analyst examines a sample on a daily-use desktop instead of an isolated one.',[A,B]],['The matching file is dropped','A low-privilege process is enough to write to a shared temporary folder.',['a-c']],['The gate opens','The backdoor uses a component the analyst has no reason to suspect.',['b-c',C]],['Blind the defenders','Root could expose open sessions to security consoles and let an intruder follow, or alter, the investigation.',['c-d',D,'d-e',...E]],['Break the path','Triage in disposable sandboxes, require strong re-authentication for consoles, and forward endpoint telemetry off the host.',[]]],
+ h:'Console sessions reused from unexpected processes, exclusions or rules changed without a ticket, and gaps in the desktop\'s telemetry.',w:'If the people watching are compromised, every other alert becomes less trustworthy.'},
+{v:'Golden image',b:'Exposure multiplies before anyone attacks',n:[['Golden image','built during 2026'],['Affected anacron','inside the image'],['Template published',''],['Every clone inherits it',''],['Virtual','desktops'],['Test','servers'],['Partner','appliances']],
+ s:[['Build a standard image','The team installs current packages from a trusted repository, and the backdoor comes with them.',[A,B]],['Publish the template','The image passes signature and vulnerability checks. No CVE exists yet.',['a-c','b-c',C]],['Clone it','Each copy carries the dormant code, whether or not anyone needs anacron.',['c-d',D]],['Any clone can become the weak one','A single clone with a foothold and the matching file could reach root. A disconnected template can stay affected after the live fleet is patched.',['d-e',...E]],['Break the path','Rebuild the image, trace every system made from it, and block old templates from launching.',[]]],
+ h:'Image build dates since December 2025 and package inventories that differ between templates and running systems.',w:'Patching live machines while the template stays affected brings the backdoor back with every new launch.'},
+{v:'AI coding agent',b:HOLD,n:[['Local foothold','on the same host'],['Agent workstation','affected anacron'],G,R,['Agent','tokens'],['Code','repositories'],['Deploy','pipelines']],
+ s:[['Share a host with the agent','The backdoor does not target AI agents. The agent just happens to live on an affected machine.',[A,B]],['Place the matching file','The agent\'s own permissions may be perfect. That does not matter one layer below.',['a-c']],['The gate opens','Root sits underneath the agent, its sandbox settings and its local logs.',['b-c',C]],['Borrow the agent\'s access','The attacker could read its credentials or act through the tools it is trusted to use.',['c-d',D,'d-e',...E]],['Break the path','Isolate agent environments, issue short-lived workload identities, require approval for sensitive actions, and monitor from outside the host.',[]]],
+ h:'Agent identities used from new locations or at odd times, and tool calls that the agent\'s independent audit record does not show.',w:'Zero Trust for agents has to include the operating system and packages beneath them.'},
+{v:'If the payload leaks',b:'Future risk: not the situation today',n:[['Payload leaks','to other actors'],['Unpatched hosts','affected anacron'],['Gate no longer exclusive',''],R,['Backups',''],['Identity','systems'],['More','hosts']],
+ s:[['The file becomes public','It is recovered or leaked. Until then, no one can rebuild it from the hash.',[A]],['Exclusivity disappears','For anyone holding a copy, the lock is open. Automated offensive tools could add it to their post-compromise steps.',['a-c',C]],['Old footholds gain value','A low-privilege account on an unpatched machine could become root.',[B,'b-c','c-d',D]],['Ransomware crews could use it mid-attack','It would help after entry, not provide entry. There is no evidence of this happening now.',['d-e',...E]],['Break the path','Finish patching before that day comes, and watch for payload intelligence.',[]]],
+ h:'New reports about the payload, and any affected build still in inventory.',w:'The restriction protecting unpatched systems today depends on one file staying secret.'}];
+const W={'a-c':'M95 66V96H170V116','b-c':'M305 66V96H230V116','c-d':'M200 160V184'};
+const EW=['M200 230V262H70V288','M200 230V288','M200 230V262H330V288'];
+const node=(id,x,y,w,h,t0)=>{const t=pair(t0);return `<g class="n" id="s-${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>${t[1]?`<text x="${x+w/2}" y="${y+h/2-3}">${t[0]}</text><text x="${x+w/2}" y="${y+h/2+14}" class="${h>45&&w>130?'s':''}">${t[1]}</text>`:`<text x="${x+w/2}" y="${y+h/2+5}">${t[0]}</text>`}</g>`};
+let si=0,sk=0,sOn=!RM,st=0;
+function step(k){sk=k;const x=SC[si],def=k===4,on=new Set();x.s.slice(0,k+1).forEach(s=>s[2].forEach(z=>on.add(z)));
+ $$('#scs .n').forEach(e=>e.classList.toggle('lit',on.has(e.id.slice(2))));$$('#scs .wire').forEach(e=>e.classList.toggle('lit',on.has(e.dataset.w)&&!(def&&e.dataset.w==='d-e')));
+ if(def)E.forEach(e=>$('#s-'+e).classList.remove('lit'));$('#shield').classList.toggle('on',def);
+ $$('#scL li').forEach((l,i)=>{l.classList.toggle('in',i<=k);l.classList.toggle('cur',i===k)});
+ clearTimeout(st);if(sOn&&k<4)st=setTimeout(()=>step(k+1),3600)}
+const scList=x=>x.s.map((s,i)=>`<li data-n="${i+1}" class="${i===4?'def':''}"><b>${s[0]}</b>${s[1]}</li>`).join('');
+function scen(i){si=i;const x=SC[i],n=x.n;mark('#vt',i);$('#scT').textContent=x.v;$('#scB').textContent=x.b;$('#scH').textContent=x.h;$('#scW').textContent=x.w;$('#scL').innerHTML=scList(x);
+ $('#scs').innerHTML=Object.entries(W).map(([k,d])=>`<path class="wire" data-w="${k}" d="${d}"/>`).join('')+EW.map(d=>`<path class="wire" data-w="d-e" d="${d}"/>`).join('')+'<g class="dots"></g>'+node(A,10,18,170,48,n[0])+node(B,220,18,170,48,n[1])+node(C,105,116,190,44,n[2])+node(D,105,184,190,46,n[3])+node('e1',10,288,120,50,n[4])+node('e2',140,288,120,50,n[5])+node('e3',270,288,120,50,n[6])+`<g id="shield"><rect x="10" y="241" width="380" height="32" rx="16" fill="#10211d" stroke="#2fbf9b" stroke-width="2"/><text x="200" y="262" text-anchor="middle" fill="#7fe3c9" style="font:700 13.5px Inter,sans-serif">Defender breaks the path</text></g>`;
+ step(RM?4:0)}
+btns('#vt',SC.map(x=>x.v),scen);
+const sBtn=()=>$('#scP').textContent=sOn?'Pause':'Play';
+$('#scP').onclick=()=>{sOn=!sOn;sBtn();step(sOn&&sk===4?0:sk)};$('#scN').onclick=()=>{sOn=false;sBtn();step((sk+1)%5)};$('#scR').onclick=()=>{sOn=true;sBtn();step(0)};
+$('#scL').onclick=e=>{const l=e.target.closest('li');if(l){sOn=false;sBtn();step(+l.dataset.n-1)}};
+sBtn();scen(0);runDots($('#scs'));
+new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){o.disconnect();if(sOn)step(0)}},{threshold:.4}).observe($('#scs'));
+
+
+/* timeline */
+const TL=[
+['r','March 2024','A package without a parent','Debian records that the original anacron project is no longer maintained and keeps its own version.','–','Before the backdoor'],
+['r','18 November 2025','A helpful-looking request','Debian bug 1120956 asks anacron to detect when a job script has changed.','–','The cover story is in place'],
+['r','15 December 2025','The code is written','The same person who filed the request submits the code to answer it.','–','Three days before release'],
+['r','16 December 2025','The backdoor is introduced','The change is accepted into Debian\'s anacron repository with the hidden function inside.','–','In the source, not yet on any machine'],
+['r','18 December 2025','The first affected package ships','Version 2.3-46 is uploaded to Debian unstable. The day counter starts here.',0,'Hidden on real machines from this day'],
+['r','22 December 2025','It moves into Debian testing','Four days later it reaches the branch that other distributions draw from.',4,'days hidden when it reaches testing'],
+['r','15 October 2026','It reaches a mainstream desktop','Ubuntu 26.10 Desktop is released with an affected package installed by default.',301,'days hidden when Ubuntu 26.10 is released'],
+['r','26 November 2026','The last affected version','2.3-53 is uploaded, the eighth release to carry the backdoor.',343,'days hidden, eight versions later'],
+['b','By 23 December 2026','An audit finds it','Researchers reviewing Debian packages, not an alert or a victim, spot code that does not belong. They prove the mechanism in a lab with a harmless command.','','The exact day of the finding is not public'],
+['b','23 December 2026','Private report to Debian','The security team receives the finding.',370,'days hidden when Debian is told'],
+['g','24 December 2026','Public disclosure and fix','CVE-2026-159651 is published and Debian reverts the code in 2.3-53.1.',371,'days until a fixed package exists'],
+['g','25 December 2026','Downstream catches up','Debian testing has the fix. Reports on Kali\'s update differ, and Ubuntu 26.10 is still waiting.',372,'days on: status when this page was written'],
+0,
+['y','Now','Every distribution ships its fix','Mirrors and images follow.','?','Still open: is every copy gone?'],
+['y','First days','Defenders look backwards','Hunting starts from the install date. The playbook has the steps.','?','Still open: was it ever used?'],
+['y','Coming weeks','The rest of the trail is audited','Everything the same contributor touched is reviewed, in this package and others, along with who approved it.','?','Still open: is there more?'],
+['y','Coming weeks','The payload is found, or its absence explained','Defenders share any sample or artifact that matches the published fingerprint, so its purpose can be understood.','?','Still open: what was it for, and for whom?'],
+['y','Longer term','Maintenance gets the scrutiny that builds already have','Second reviewers for changes to root-level packages, support for orphaned projects, and regular audits like the one that caught this.','?','Still open: would the next one be caught sooner?']];
+const TC={r:'#ff5a63',b:'#36b3ff',g:'#2fbf9b',y:'#f2b33d'},TE=TL.filter(Boolean);let tn=0;
+$('#ev').innerHTML='<li class="fill" aria-hidden="true"></li><li class="hd" style="padding-top:0">On record</li>'+TL.map(e=>e?`<li class="e" data-i="${tn++}" style="--c:${TC[e[0]]}"><time>${e[1]}</time><b>${e[2]}</b><span>${e[3]}</span></li>`:'<li class="hd">What should happen next<small>Recommendations, not announced plans</small></li>').join('');
+const KD=[['16 December 2025','Introduced','Enters the repository'],['18 December 2025','Shipped','First affected package'],['23 December 2026','Reported','After 370 days'],['24 December 2026','Fixed and public','Version 2.3-53.1']];
+$('#kd').innerHTML=KD.map(k=>{const i=TE.findIndex(e=>e[1]===k[0]);return `<button data-i="${i}" style="--c:${TC[TE[i][0]]}"><strong>${k[1]}</strong><b>${k[0]}</b>${k[2]}</button>`}).join('');
+$('#kd').onclick=e=>{const b=e.target.closest('button');if(b){tU=1;tOn=false;tlShow(+b.dataset.i);$$('#ev .e')[ti].scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})}};
+let tU=0,ti=0,tOn=!RM,tt=0,shown=0,dr=0;
+function day(v){cancelAnimationFrame(dr);const el=$('#dn');if(typeof v!=='number'){el.textContent=v||'…';return}const a=shown,t0=performance.now();shown=v;if(RM){el.textContent=v;return}const f=t=>{const k=Math.min(1,(t-t0)/900);el.textContent=Math.round(a+(v-a)*k);if(k<1)dr=requestAnimationFrame(f)};dr=requestAnimationFrame(f)}
+function tlShow(i){ti=i;const L=$$('#ev .e');L.forEach((l,j)=>{l.classList.toggle('in',j<=i);l.classList.toggle('cur',j===i)});$('#ev .fill').style.top=L[0].offsetTop+16+'px';$('#ev .fill').style.height=L[i].offsetTop-L[0].offsetTop+'px';if(i===0)shown=0;day(TE[i][4]);$('#dc').textContent=TE[i][5];
+ clearTimeout(tt);if(tOn){if(i<TE.length-1)tt=setTimeout(()=>tlShow(i+1),2600);else{tOn=false}}$('#tp').textContent=tOn?'Pause':'Play'}
+$('#year').addEventListener('pointerdown',e=>{if(e.target.closest('.e,button'))tU=1},true);$('#tp').onclick=()=>{tU=1;tOn=!tOn;tlShow(tOn&&ti===TE.length-1?0:ti)};$('#tr').onclick=()=>{tOn=true;tlShow(0)};
+$('#ev').onclick=e=>{const l=e.target.closest('.e');if(l){tU=1;tOn=false;tlShow(+l.dataset.i)}};
+if(RM)tlShow(TE.length-1);else{const o=tOn;tOn=false;tlShow(0);new IntersectionObserver((es,ob)=>{if(es[0].isIntersecting){ob.disconnect();if(!tU){tOn=o;tlShow(0)}}},{threshold:.2}).observe($('#ev'))}
+
+/* scope */
+const bad='<b class="red">Affected</b>',good='<b class="ok">Not affected</b>',fx='<b class="ok">Fixed</b>';
+rows('#dt',[['Ubuntu 26.10 Desktop','<code>2.3-50ubuntu1</code>',bad+', installed by default. Fix pending'],['Ubuntu 26.10 Server','Same archive','<b class="warn">Verify</b>, not listed by default'],['Ubuntu 27.04 (dev)','<code>2.3-50ubuntu1</code>',bad+'. Fix <code>2.3-53.1ubuntu1</code> uploaded, still moving through testing'],['Ubuntu 26.04 and 24.04 LTS','Before 2.3-46',good],['Kali rolling','<code>2.3-53</code>',bad+'. Fix <code>2.3-53.1</code> reported on 25 December, but reports differ on whether updates offer it yet. <b class="warn">Verify</b>'],['Raspbian testing','<code>2.3-53</code>',bad],['Debian testing and unstable','<code>2.3-53.1</code>',fx+'. Earlier installs need the update'],['Debian 13 and 12','<code>2.3-43</code>, <code>2.3-36</code>',good]]);
+function ver(){const v=$('#ver').value.trim(),m=v.match(/^(?:1:)?2\.3-(\d+)(.*)$/),e=$('#vr');let r;
+ if(!m)r=['w','Not recognized','Enter the full package version, for example 2.3-53.1. If the command shows "(none)", anacron is not installed.'];
+ else{const n=+m[1],x=m[2];
+ if(n<46)r=['g','Not affected','This version predates the backdoor.'];
+ else if(n>53||(n===53&&/^\.[1-9]/.test(x)))r=['g','Fixed version','The backdoor code is gone. If this machine ran an affected version earlier, follow the playbook.'];
+ else if(n===50&&/^ubuntu1\.[1-9]/.test(x))r=['w','Ubuntu\'s planned fix','This number falls inside the affected range but is the reported fix. Confirm it in Ubuntu\'s advisory.'];
+ else r=['b','Affected version','The backdoor is present. Update, or remove anacron if nothing depends on it.']}
+ e.className='vr '+r[0];e.innerHTML=`<b>${r[1]}</b>${r[2]}`}
+const VQ=['2.3-43','2.3-53','2.3-53.1','2.3-50ubuntu1.1'];btns('#vq',VQ,i=>{$('#ver').value=VQ[i];ver()});$('#ver').oninput=ver;ver();
+$('#cpy').onclick=async()=>{const b=$('#cpy');try{await navigator.clipboard.writeText('apt-cache policy anacron');b.textContent='Copied'}catch(e){b.textContent='Select and copy it above'}setTimeout(()=>b.textContent='Copy command',1800)};
+
+rows('#tt',[['Endpoint processes and Linux audit','Unexpected root execution tied to anacron, privileged processes with no administrator behind them'],['File activity','Unusual creation, change or deletion of anacron temporary files'],['EDR behavior','Unexpected child processes and post-exploitation patterns'],['Network','New outbound connections from affected machines'],['Identity','Unusual privileged sign-ins or credential use'],['Package history','When an affected version was installed, which sets the period to investigate']]);
+
+/* priority */
+$('#pr').innerHTML=[['warn','Moderate','Isolated test machine','No valuable credentials and few ways in. Update it, and rebuild it if in doubt.'],['red','Act first','Developer with production access','It reaches source code, cloud consoles and deployment. Preserve evidence if anything looks wrong.'],['red','Act first','Shared CI/CD runner','It runs other people\'s code by design, so a foothold is easier to get. Rebuild it from a clean image and review what it signed.']].map(x=>`<div><b class="${x[0]}">${x[1]}</b><h3 style="margin-top:6px">${x[2]}</h3><p>${x[3]}</p></div>`).join('');
+
+rows('#ct',[['Package signing','Proof of who shipped it','Signed software can contain malicious source'],['SBOM','A list of components','Says nothing about how a component behaves'],['Vulnerability scanning','Known issues','Nothing to match until disclosure'],['Reproducible builds','Consistent output','Reproduces malicious source just as faithfully'],['Code review','Human inspection','The logic was disguised as a useful feature'],['Repository security','Protected infrastructure','Does not remove contributor or insider risk'],['Version pinning','Stability','Can hold you on an affected version'],['EDR','Runtime visibility','Dormant code may do nothing to detect'],['Provenance attestation','Origin and build evidence','Does not prove good intent']]);
+rows('#xt',[['Intentional supply chain backdoor','Yes','Yes'],['Where it entered','The upstream open-source project','Debian\'s own package maintenance'],['Conditional activation','Yes','Yes, one exact file'],['Remote potential','Under specific conditions, through SSH','Not demonstrated'],['Local foothold needed','Not necessarily','Generally yes'],['Stable releases hit','Limited in known distributions','Debian stable not affected. Ubuntu 26.10 is'],['Payload understood','Analyzed in more depth','Unknown']]);
+
+/* playbook */
+const P1=[['Inventory affected versions','Endpoints, virtual machines, developer and security workstations, CI/CD, golden images and third-party appliances.'],['Update, or remove the package','Use your distribution\'s trusted channel. Where no fix exists yet, consider <code>sudo apt remove anacron</code> after checking what depends on it.'],['Put sensitive systems first','Those with production, cloud, source code, signing or deployment access.'],['Preserve evidence','On high-value systems with credible signs of compromise, capture telemetry before changing anything.'],['Hunt retrospectively','Cover process, file, identity and network activity for the whole time the affected version was installed.']];
+const P2=[['Verify the correction','Confirm installed versions, using vendor revisions rather than number ranges.'],['Rebuild images and templates','Then find every system created from the affected ones.'],['Review privileged credentials','Rotate them where the evidence warrants it.'],['Validate third parties','Ask appliance and software suppliers whether they embed an affected package.'],['Check mirrors','Internal repositories can keep serving the affected version after upstream is fixed.'],['Watch for payload intelligence','A leaked or recovered payload would raise the urgency at once.']];
+let done;try{done=new Set(JSON.parse(localStorage.getItem('anacron-pb')||'[]'))}catch(e){done=new Set()}
+const pb=(el,a,o)=>$(el).innerHTML=a.map((p,i)=>`<label><input type="checkbox" id="pb${o+i}" ${done.has(o+i)?'checked':''}><b>${p[0]}</b>${p[1]}</label>`).join('');
+pb('#p1',P1,0);pb('#p2',P2,P1.length);const prog=()=>$('#prog').textContent=`${done.size} of ${P1.length+P2.length} steps done. Saved in this browser only.`;prog();
+$('#playbook').addEventListener('change',e=>{const i=+e.target.id.slice(2);e.target.checked?done.add(i):done.delete(i);try{localStorage.setItem('anacron-pb',JSON.stringify([...done]))}catch(x){}prog()});
+
+/* keep changing boxes from moving the page */
+const fits=()=>{const all=[...HWS(true),...HWS(false)];fit('#hwt',all.map(h=>h[0]));fit('#hwd',all.map(h=>h[1]));fit('#hwv',all.map(h=>h[3]));tlShow(ti);fit('#ado',HS.map(h=>h[2]));fit('#awhy',HS.map(h=>h[3]));fit('#scL',SC.map(scList));fit('#scH',SC.map(s=>s.h));fit('#scW',SC.map(s=>s.w));step(sk)};
+
+const TITLE={en:'Anatomy of the anacron backdoor',es:'Anatomía del backdoor de anacron',pt:'Anatomia do backdoor do anacron'};
+function setLang(l,save){lang=l;if(save)try{localStorage.setItem('te-lang',l)}catch(e){}
+ document.documentElement.lang=l==='pt'?'pt-BR':l;document.title=TITLE[l];$$('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));
+ trDom(document.body);$$('.stack td').forEach(c=>c.dataset.l=c.closest('table').rows[0].cells[c.cellIndex].textContent);
+ const k=sk;scen(si);step(k);fits()}
+$('#lang').onclick=e=>{const b=e.target.closest('button');if(b)setLang(b.dataset.l,true)};
+setLang(lang,false);let lw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==lw){lw=innerWidth;fits()}});document.fonts?.ready.then(fits);
+}
+</script>
+</body>
+</html>
