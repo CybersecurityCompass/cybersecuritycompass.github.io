@@ -1795,8 +1795,9 @@ function set(l,save){
 }
 document.getElementById('lang').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set(b.dataset.l,true)});
 new MutationObserver(ms=>{if(L==='en')return;for(const m of ms){if(m.type==='characterData')node(m.target);else m.addedNodes.forEach(walk)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
-let first='en';try{first=localStorage.getItem('csai-lang')||'en'}catch(e){}
-const h=location.hash.slice(1);if(ix[h])first=h;
+let first='';try{first=localStorage.getItem('csai-lang')||''}catch(e){}
+if(first!=='en'&&!ix[first]){first='en';for(const x of (navigator.languages||[navigator.language||'en'])){const k=String(x).slice(0,2).toLowerCase();if(k==='en'||ix[k]){first=k;break}}}
+const h=location.hash.slice(1);if(ix[h]||h==='en')first=h;
 if(first!=='en')set(first);
 addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(ix[k]||k==='en')set(k,true)});
 })();
