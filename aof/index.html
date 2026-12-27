@@ -3,13 +3,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How an AOF works and how to defend against it</title>
 <meta name="claude:search" content="Interactive threat explainer on agentic offensive frameworks (AOFs) for defenders. Watch information flow through an AI agent mesh, add a SOC, a CROC and a Continuous Defense Loop to an attack timeline, compare nine frameworks and their ATT&amp;CK heatmap, and run scenarios for a bank, a hospital and a water company with OT. Available in English, Spanish and Portuguese. Dark theme with red accents, like a threat intelligence briefing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0a0a0c;--bg2:#121216;--panel:#18181d;--soft:#26262d;--line:#2b2b33;--ink:#f4f4f6;--mute:#a9a9b5;--red:#d71920;--re:#ff5a63;--or:#ff9a45;--bl:#36b3ff;--pu:#c77dff;--gr:#2fbf9b}
 *{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.08;margin:0 0 .4em;font-weight:800;text-wrap:balance}
-h2{font-size:clamp(28px,4.4vw,44px)}h3{font-size:20px;line-height:1.2}p{margin:0 0 1em;max-width:68ch}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0 0 .4em;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:19px;line-height:1.2}p{margin:0 0 1em;max-width:68ch}
 section{padding:68px 0;border-top:1px solid var(--line)}.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
 .lede{color:var(--mute);font-size:17px}.mute{color:var(--mute)}.small{font-size:14px}.scroll{overflow-x:auto}a{color:#8fd3ff}
 button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
@@ -17,7 +19,8 @@ button:hover{border-color:var(--re)}button.on,button[aria-pressed=true]{backgrou
 :focus-visible{outline:2px solid var(--re);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 @media(max-width:860px){section{padding:52px 0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
+</style><style>nav a{font-size:15px!important;font-weight:500}</style>
+</head><body>
 <style>
 nav{position:sticky;top:0;z-index:5;background:rgba(10,10,12,.94);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;gap:18px;align-items:center;height:60px}.brand{font:800 17px "Inter Tight",sans-serif;flex:none}.brand b{color:var(--re)}
@@ -32,7 +35,7 @@ nav .links{flex:1;display:flex;gap:16px;overflow-x:auto;font-size:14px}nav a{col
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
 .hero .lede b{color:var(--ink)}.hero .lede{font-size:16px;margin-bottom:.8em}
 .rd{margin:18px 0 0;display:grid;gap:10px}.rd div{border-left:3px solid var(--k);padding-left:12px}.rd dt{font-weight:700}.rd dd{margin:0;color:var(--mute);font-size:15px}
-.hero h1{font-size:clamp(34px,5.2vw,54px)}
+.hero h1{font-size:clamp(32px,5vw,52px)}
 .tag{display:inline-block;font-size:13px;font-weight:600;color:var(--re);border:1px solid rgba(255,90,99,.45);border-radius:999px;padding:5px 14px;margin-bottom:18px}.tag a{color:var(--re)}
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;grid-column:1/-1}@media(max-width:860px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fig{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.fig b{display:block;font:800 30px/1.2 "Inter Tight",sans-serif}.fig span{font-size:14px;color:var(--mute)}
