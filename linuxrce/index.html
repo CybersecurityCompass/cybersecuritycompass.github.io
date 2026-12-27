@@ -1,1 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How a pre-auth Linux TCP RCE chains to root</title>
+<meta name="claude:search" content="An educational, animated explainer of THE TCP RCE research by Hyunwoo Kim: how an unauthenticated attacker chains a KASLR information leak, a race condition in Linux TCP connection handling, heap grooming and a hijacked delayed kernel action to run code as root against a plain TCP listener. Conceptual only, no exploit code. Readers step through the four links of the chain, see why a race becomes a use-after-free, how KASLR is bypassed without touching server memory, a second independent path to command execution, the catalog of bugs hiding behind patch notes, affected-system scenarios, a defender playbook, detection signals, and a calibration of how dangerous, how easy and how exposed it is. Dark theme with red accents, like a threat intelligence briefing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0c;--bg2:#121216;--panel:#18181d;--soft:#26262d;--line:#2b2b33;--ink:#f4f4f6;--mute:#a7a7b3;--red:#d71920;--red2:#ff4650;--bl:#36b3ff;--pu:#c77dff;--or:#ff9a45;--ok:#2fbf9b;--warn:#f2b33d}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.06;margin:0 0 .4em;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(28px,4.4vw,44px)}h3{font-size:20px;line-height:1.2}
+p{margin:0 0 1em;max-width:70ch}code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em;overflow-wrap:anywhere}
+section{padding:68px 0;border-top:1px solid var(--line)}.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.lede{color:var(--mute);font-size:17px}.mute{color:var(--mute)}.small{font-size:14px}.red{color:var(--red2)}.ok{color:var(--ok)}.scroll{overflow-x:auto}a{color:#8fd3ff}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--red2)}button.on{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:2px solid var(--red2);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s}.reveal.in{opacity:1;transform:none}
+@media(max-width:860px){section{padding:52px 0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
 
+<style>
+nav.top{position:sticky;top:0;z-index:5;background:rgba(10,10,12,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;gap:18px;align-items:center;height:58px}
+.brand{font:800 17px "Inter Tight";flex:none}.brand b{color:var(--red2)}
+nav.top .links{display:flex;gap:16px;overflow-x:auto;font-size:14px}nav.top a{color:var(--mute);text-decoration:none;white-space:nowrap;flex:none;padding:12px 0}nav.top a:hover{color:var(--ink)}
+@media(max-width:900px){nav.top{position:static}}
+</style>
+<nav class="top"><div class="wrap"><div class="brand">Threat<b>Explainer</b></div>
+<div class="links scroll"><a href="#chain">The chain</a><a href="#risk">How bad is it</a><a href="#links">Four links</a><a href="#race">The race</a><a href="#kaslr">Beating KASLR</a><a href="#second">A second road</a><a href="#catalog">Behind the patch notes</a><a href="#lesson">The lesson</a><a href="#scenarios">Who is exposed</a><a href="#check">Self-check</a><a href="#playbook">Playbook</a><a href="#sources">Sources</a></div></div></nav>
+
+<style>
+.hero{padding:54px 0 62px;background:radial-gradient(900px 500px at 85% 15%,rgba(215,25,32,.22),transparent 60%),radial-gradient(700px 420px at 15% 90%,rgba(54,179,255,.10),transparent 60%),var(--bg);border:0}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:40px;align-items:stretch}
+.hero h1{font-size:clamp(32px,5vw,52px)}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:var(--red2);border:1px solid rgba(255,70,80,.4);border-radius:999px;padding:5px 14px;margin-bottom:18px}
+.tag a{color:var(--red2);text-decoration:none}.tag a:hover{text-decoration:underline}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.fig b{display:block;font:800 30px/1.2 "Inter Tight";color:var(--ink)}.fig span{font-size:14px;color:var(--mute)}
+.heroart{background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:10px;contain:layout;display:flex;flex-direction:column}
+.heroart svg{width:100%;height:auto;display:block}
+.n rect{fill:#1d1d23;stroke:#3a3a44;stroke-width:1.5;transition:fill .4s,stroke .4s}
+.n text{fill:#cfcfd8;font:600 12.5px Inter;text-anchor:middle;transition:fill .4s}
+.n.lit rect{fill:#1c1418;stroke:var(--c,var(--red2));stroke-width:2}.n.lit text{fill:#fff}
+.n.cur rect{filter:drop-shadow(0 0 8px var(--c,#ff4650))}
+.wire{stroke:#3a3a44;stroke-width:2;fill:none;transition:stroke .4s}.wire.lit{stroke:var(--c,var(--red2));stroke-dasharray:6 6;animation:flow 1s linear infinite}
+.wire.loop{stroke:transparent}.wire.loop.lit{stroke:var(--c,var(--red2))}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.zt rect{fill:#16161b;stroke-width:1.2}.zl{font:700 10px Inter;text-anchor:middle;text-transform:uppercase;letter-spacing:.06em}
+.aout{border-top:1px solid var(--line);margin-top:auto;padding:14px 8px 6px}
+.ahead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.aph{font-size:13px;font-weight:700;color:#0a0a0c;background:var(--c);border-radius:999px;padding:4px 12px;transition:background .4s}
+.arole{font-size:13px;color:var(--c);font-weight:600;transition:color .4s}.astep{margin-left:auto;font:600 12px "JetBrains Mono";color:var(--mute)}
+.ado{font:700 clamp(16px,2vw,19px)/1.3 "Inter Tight";margin:12px 0 6px;padding-left:12px;border-left:3px solid var(--c);transition:border-color .4s}
+.awhy{font-size:14.5px;color:var(--mute);padding-left:15px;margin:0}
+.aseg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
+.aseg div{font-size:11.5px;color:var(--mute);text-align:center}.aseg i{display:block;height:6px;border-radius:6px;background:#26262d;margin-bottom:5px;transition:background .4s}.aseg div.on{color:var(--ink);font-weight:700}
+.alog{margin-top:12px;background:#0d0d10;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:12.5px/1.7 "JetBrains Mono",monospace;height:118px;overflow:hidden}
+.alog div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.alog div:not(:last-child){opacity:.5}
+@media(max-width:860px){.hero .wrap{grid-template-columns:1fr}.hero{padding-top:30px}}
+</style>
+<header class="hero" id="chain"><div class="wrap">
+<div>
+<span class="tag"><a href="https://cybersecuritycompass.github.io/">Cybersecurity Compass</a> · RCE kernel exploit</span>
+<h1>How a single TCP port becomes root on Linux</h1>
+<p class="lede">Security researcher Hyunwoo Kim showed that an unauthenticated attacker who can reach a plain TCP listener, such as an ordinary web server, can chain several Linux kernel flaws into remote code execution as root, with kernel address randomization (KASLR) still switched on and a public proof of concept released.</p>
+<p class="lede">No single bug does it. This page follows the <span class="red">four links</span> that chain together to reach root, at a concept level only. It explains what each link achieves and why it is needed, not how to build one.</p>
+<div class="figs">
+<div class="fig"><b>0</b><span>credentials, clicks or special sockets needed: pre-auth, no netfilter required</span></div>
+<div class="fig"><b>4</b><span>links in the chain: locate, corrupt, groom, execute</span></div>
+<div class="fig"><b>1</b><span>plain TCP listener is the whole attack surface</span></div>
+<div class="fig"><b>root</b><span>the payload runs in the kernel, so there is no separate privilege step</span></div>
+</div>
+</div>
+<div class="heroart">
+<svg id="hero" viewBox="0 0 600 430" role="img" aria-label="Animated diagram: an attacker reaching one TCP port locates the kernel in memory, corrupts it with a race, grooms the heap, and hijacks a delayed kernel action to run code as root">
+<defs><linearGradient id="zg" x1="0" x2="1"><stop offset="0" stop-color="#2fbf9b"/><stop offset="1" stop-color="#36b3ff"/></linearGradient></defs>
+<!-- zone frames -->
+<rect x="188" y="40" width="404" height="376" rx="16" fill="none" stroke="#2b2b33" stroke-dasharray="4 6"/>
+<text x="204" y="60" fill="#a4a4b0" style="font:600 12px Inter">Target Linux kernel · TCP/IP stack</text>
+<!-- wires -->
+<path class="wire" id="w0" d="M96 210 C150 210 150 96 206 96"/>
+<path class="wire" id="w1" d="M330 96 H360"/>
+<path class="wire" id="w2" d="M268 118 V168"/>
+<path class="wire" id="w3" d="M330 190 H360"/>
+<path class="wire" id="w4" d="M268 212 V262"/>
+<path class="wire" id="w5" d="M330 284 H360"/>
+<path class="wire" id="w6" d="M400 306 V356"/>
+<path class="wire loop" id="w7" d="M206 378 H140 V211 H96"/>
+<g id="dots"></g>
+<!-- nodes -->
+<g class="n" id="h0"><rect x="16" y="178" width="80" height="66" rx="12"/><text x="56" y="206">Attacker</text><text x="56" y="224" style="font-size:11px">one TCP port</text></g>
+<g class="n" id="h1"><rect x="206" y="74" width="124" height="44" rx="9"/><text x="268" y="92">Probe replies</text><text x="268" y="108" style="font-size:11px">tiny layout hints</text></g>
+<g class="n" id="h2"><rect x="360" y="74" width="214" height="44" rx="9"/><text x="467" y="92">Kernel location recovered</text><text x="467" y="108" style="font-size:11px">KASLR no longer hides it</text></g>
+<g class="n" id="h3"><rect x="206" y="168" width="124" height="44" rx="9"/><text x="268" y="186">Race condition</text><text x="268" y="202" style="font-size:11px">two CPUs collide</text></g>
+<g class="n" id="h4"><rect x="360" y="168" width="214" height="44" rx="9"/><text x="467" y="186">Use-after-free</text><text x="467" y="202" style="font-size:11px">kernel keeps a freed pointer</text></g>
+<g class="n" id="h5"><rect x="206" y="262" width="124" height="44" rx="9"/><text x="268" y="280">Heap grooming</text><text x="268" y="296" style="font-size:11px">refill the freed slot</text></g>
+<g class="n" id="h6"><rect x="360" y="262" width="214" height="44" rx="9"/><text x="467" y="280">Controlled object in place</text><text x="467" y="296" style="font-size:11px">kernel will trust it</text></g>
+<g class="n" id="h7"><rect x="360" y="356" width="214" height="44" rx="9"/><text x="467" y="374">Delayed kernel action hijacked</text><text x="467" y="390" style="font-size:11px">runs attacker-chosen work</text></g>
+<g class="n" id="h8"><rect x="206" y="356" width="124" height="44" rx="9"/><text x="268" y="374" style="fill:#ff7a80">root</text><text x="268" y="390" style="font-size:11px">/pwn created as root</text></g>
+</svg>
+<div class="aout" id="aout" aria-live="polite">
+<div class="ahead"><span class="aph" id="aph"></span><span class="arole" id="arole"></span><span class="astep" id="astep"></span></div>
+<div class="ado" id="ado"></div>
+<div class="awhy" id="awhy"></div>
+<div class="aseg" id="aseg"></div>
+<div class="alog" id="alog"></div>
+</div>
+</div>
+</div></header>
+
+<style>
+.risk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:26px}
+.gcard{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:18px;text-align:center}
+.gcard svg{width:100%;max-width:230px;height:auto;display:block;margin:0 auto}
+.gcard h3{font-size:16px;margin:6px 0 2px}
+.grate{font:800 19px "Inter Tight";margin-bottom:10px}
+.gcard ul{text-align:left;margin:0;padding-left:18px;color:var(--mute);font-size:14px}.gcard li{margin:.35em 0}
+.rtrend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+.rtrend svg{flex:none}.rtrend div{flex:1 1 260px;font-size:15px;color:var(--mute)}
+.rbottom{margin-top:14px;background:#0d0d10;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:14px;padding:16px 18px;color:var(--mute)}
+.rbottom b{color:var(--ink)}
+@media(max-width:820px){.risk{grid-template-columns:1fr}}
+</style>
+<section id="risk"><div class="wrap">
+<h2>How bad is it, really?</h2>
+<p class="lede">The headline and the practical reality sit far apart. Three dials tell the story: what it does if it lands, how hard it is to pull off today, and how much of the internet is genuinely in reach. The impact is near the ceiling; the difficulty and the real exposure are more nuanced. Each axis is drawn so that further right means more concerning.</p>
+<div class="risk reveal" id="gauges"></div>
+<div class="rtrend reveal">
+<svg width="118" height="50" viewBox="0 0 118 50" role="img" aria-label="A line rising over time"><polyline points="4,44 30,39 58,30 86,18 114,6" fill="none" stroke="#ff9a45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="114" cy="6" r="4" fill="#ff9a45"/></svg>
+<div><b style="color:var(--ink)">Likelihood rises over time.</b> As the public proof of concept is ported to more kernels and folded into offensive tooling, the "hard" dial drifts toward "easy". The window to patch is now, while difficulty is still working in your favor.</div>
+</div>
+<div class="rbottom reveal"><b>Bottom line.</b> High impact, moderate and conditional likelihood today, and rising. Treat it as a classic close-the-exposure-before-it-is-weaponized case: inventory your kernels, patch and reboot, and isolate what you cannot patch, rather than waiting for it to get easy. And keep the caveat in view: this is one researcher's demonstration under tested conditions, not a proven universal RCE.</div>
+</div></section>
+
+<style>
+.chain{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:start;margin-top:28px}
+.stage{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:18px}
+.phases{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.phases button{flex:1 1 130px;border-radius:12px;text-align:start;padding:10px 12px;min-height:58px;font-size:14px;line-height:1.25}
+.phases button small{display:block;color:var(--mute);font-weight:500}.phases button.on small{color:#ffd9db}
+.pbar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:14px}.pbar i{display:block;height:100%;width:0;background:var(--red2)}
+.stageart{background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:hidden}
+.stageart svg{width:100%;height:auto;display:block}
+#pinfo h3{margin-top:4px}#pinfo .lab{font:700 12px "JetBrains Mono";letter-spacing:.04em;text-transform:uppercase;color:var(--c,var(--red2))}
+.pgrid{display:grid;gap:10px;margin-top:12px}
+.pgrid div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+.pgrid b{display:block;font:700 13px Inter;color:var(--ink);margin-bottom:2px}.pgrid span{font-size:14px;color:var(--mute)}
+.pgrid .see{border-left:3px solid var(--bl)}.pgrid .why{border-left:3px solid var(--red2)}
+.ctl{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+@media(max-width:860px){.chain{grid-template-columns:1fr}}
+</style>
+<section id="links"><div class="wrap">
+<h2>Four links, one chain to root</h2>
+<p class="lede">Each link is useless on its own. Together they turn "I can open a TCP connection" into "I run code as the kernel." Press play, or tap a link to study what it achieves and why the next one needs it. The diagrams are conceptual.</p>
+<div class="chain reveal">
+<div class="stage">
+<div class="phases" id="phases"></div>
+<div class="pbar"><i id="pfill"></i></div>
+<div class="stageart" id="part"></div>
+</div>
+<div id="pinfo"></div>
+</div>
+<div class="ctl"><button id="pprev" aria-label="Previous link">Back</button><button id="pplay" class="on">Pause</button><button id="pnext" aria-label="Next link">Next</button></div>
+</div></section>
+
+<style>
+.race{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;margin-top:26px;align-items:center}
+.racebox{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:16px}
+.racebox svg{width:100%;height:auto;display:block}
+.rtxt .step{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;opacity:.4;transition:opacity .4s,border-color .4s}
+.rtxt .step.on{opacity:1;border-left-color:var(--red2)}
+.rtxt .step b{display:block;font:700 15px Inter;margin-bottom:2px}.rtxt .step span{color:var(--mute);font-size:14px}
+.cpu rect{transition:fill .4s,stroke .4s}
+.obj{transition:fill .5s,stroke .5s,opacity .5s}
+.ptr{stroke-width:2.5;fill:none;transition:stroke .4s,opacity .4s}
+@media(max-width:820px){.race{grid-template-columns:1fr}}
+</style>
+<section id="race"><div class="wrap">
+<h2>Why a race becomes a weapon</h2>
+<p class="lede">The first corruption link is a race condition in how the kernel hands a connection off between CPUs. This is a textbook ownership bug, shown here in the abstract: two CPUs believe they own the same piece of memory. The outcome is a <span class="red">use-after-free</span>: a pointer that still points at memory the kernel has already handed back.</p>
+<div class="race reveal">
+<div class="racebox">
+<svg id="rsvg" viewBox="0 0 440 300" role="img" aria-label="Two CPUs read the same pointer to one object; one frees the object while the other keeps pointing at it, leaving a dangling pointer to freed memory">
+<text x="110" y="28" text-anchor="middle" style="font:700 13px Inter;fill:#cfcfd8">CPU A</text>
+<text x="330" y="28" text-anchor="middle" style="font:700 13px Inter;fill:#cfcfd8">CPU B</text>
+<g class="cpu"><rect id="cA" x="40" y="38" width="140" height="48" rx="10" fill="#1d1d23" stroke="#3a3a44" stroke-width="1.5"/><text x="110" y="67" text-anchor="middle" style="font:600 12.5px Inter;fill:#cfcfd8">handles the ACK</text></g>
+<g class="cpu"><rect id="cB" x="260" y="38" width="140" height="48" rx="10" fill="#1d1d23" stroke="#3a3a44" stroke-width="1.5"/><text x="330" y="67" text-anchor="middle" style="font:600 12.5px Inter;fill:#cfcfd8">handles the ACK</text></g>
+<path id="pA" class="ptr" d="M110 86 V150 H196" stroke="#3a3a44" opacity=".35"/>
+<path id="pB" class="ptr" d="M330 86 V150 H244" stroke="#3a3a44" opacity=".35"/>
+<g class="obj" id="obj"><rect x="196" y="132" width="48" height="40" rx="8" fill="#241620" stroke="#c77dff" stroke-width="2"/><text x="220" y="156" text-anchor="middle" style="font:600 11px Inter;fill:#e4c9ff">object</text></g>
+<text id="freed" x="220" y="200" text-anchor="middle" style="font:700 12px Inter;fill:#ff7a80;opacity:0">freed, but still pointed to</text>
+<text x="220" y="288" text-anchor="middle" style="font:500 12px Inter;fill:#a4a4b0">One shared object · two owners</text>
+</svg>
+</div>
+<div class="rtxt">
+<div class="step" data-s="0"><b>1 · Both CPUs grab the same pointer</b><span>Two connection events land on two CPUs at almost the same instant, and both read the same reference before either clears it.</span></div>
+<div class="step" data-s="1"><b>2 · Only one is supposed to own it</b><span>The kernel resolves ownership to a single side. The other should have let go, but it kept its copy of the pointer.</span></div>
+<div class="step" data-s="2"><b>3 · The loser frees the object</b><span>The side that lost tidies up and hands the memory back to the kernel. The object is gone.</span></div>
+<div class="step" data-s="3"><b>4 · The winner still points at it</b><span>Now a live part of the kernel holds a pointer into freed memory. Anything that later lands in that slot is treated as the old object.</span></div>
+<div class="ctl"><button id="rreplay">Replay</button></div>
+</div>
+</div>
+<p class="small mute" style="margin-top:12px">Conceptual illustration of a use-after-free. The point is the <em>class</em> of bug, not a recipe: timing, structures and code paths are left out on purpose.</p>
+</div></section>
+
+<style>
+.kw{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:20px;margin-top:26px}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(20px,1fr));gap:5px;margin:16px 0}
+.kc{aspect-ratio:1;border-radius:4px;background:var(--soft);transition:background .3s,opacity .3s,transform .3s}
+.kc.cand{background:#2a2330}.kc.gone{background:#141418;opacity:.35}.kc.hit{background:var(--warn);transform:scale(1.08)}
+.kstat{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline;margin-top:6px}
+.kstat b{font:800 34px "Inter Tight";color:var(--warn);font-variant-numeric:tabular-nums}
+.kstat span{color:var(--mute);font-size:15px}
+.kcap{background:#0d0d10;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:12px 14px;margin-top:14px;min-height:72px;color:var(--mute);font-size:15px}.kcap b{color:var(--ink);display:block;font:800 16px "Inter Tight";margin-bottom:2px}
+</style>
+<section id="kaslr"><div class="wrap">
+<h2>Beating KASLR without touching the server</h2>
+<p class="lede">The corruption links need to know <em>where</em> the kernel sits in memory. Modern kernels randomize that on every boot (KASLR). This chain recovers it with a known side channel (CVE-2019-10639): the kernel leaks faint, indirect hints about its own layout through the identifiers it stamps on ordinary replies. By sending patterned traffic and comparing the replies across two waves, an attacker narrows a large set of candidate layouts down to one. No code runs on the target during this step.</p>
+<div class="kw reveal">
+<div class="row"><button id="kgo" class="on">Run the narrowing</button><span class="kstat"><b id="kn">512</b><span>candidate layouts still possible</span></span></div>
+<div class="kgrid" id="kgrid"></div>
+<div class="kcap" id="kcap" aria-live="polite"></div>
+</div>
+<p class="small mute" style="margin-top:12px">Illustrative narrowing, not real values. It shows the <em>idea</em> of a side channel, collisions in observed identifiers that rule candidates out, until one remains. Kim notes this leak is replaceable: any bug that reveals the kernel's location would do.</p>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:26px}
+.twocard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;border-top:4px solid var(--red)}
+.twocard.b{border-top-color:var(--or)}
+.twocard h3{margin:0 0 8px}.twocard ol{margin:0;padding-left:18px;color:var(--mute);font-size:15px}.twocard li{margin:.4em 0}
+.twocard .tag2{display:inline-block;font:700 12px "JetBrains Mono";color:var(--red2);border:1px solid rgba(255,70,80,.4);border-radius:999px;padding:3px 10px;margin-bottom:10px}
+.twocard.b .tag2{color:var(--or);border-color:rgba(255,154,69,.4)}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+</style>
+<section id="second"><div class="wrap">
+<h2>A second, independent road to the same place</h2>
+<p class="lede">The public proof of concept uses the race above. But the research describes a separate memory bug in another part of the TCP code that reaches command execution by a completely different route, which is the real warning: one surface, many roads. Both are shown as concepts, not steps.</p>
+<div class="two reveal">
+<div class="twocard">
+<span class="tag2">Road 1 · in the public PoC</span>
+<h3>Race &rarr; use-after-free &rarr; file as root</h3>
+<ol>
+<li>Recover the kernel's location through the KASLR side channel.</li>
+<li>Trigger the connection-handling race to leave a dangling pointer.</li>
+<li>Groom the heap so a controlled object lands in the freed slot.</li>
+<li>A routine deferred kernel action then runs attacker-influenced data and performs a privileged operation, proven by creating a root-owned file.</li>
+</ol>
+</div>
+<div class="twocard b">
+<span class="tag2">Road 2 · analysed, not in the PoC</span>
+<h3>Different bug &rarr; overwrite &rarr; command runs</h3>
+<ol>
+<li>A separate flaw in the out-of-order packet queue leaves another dangling pointer.</li>
+<li>Reclaiming that memory lets an attacker overwrite two kernel values: one that normally holds a shutdown command, and a security checkpoint.</li>
+<li>Ordinary later traffic trips the checkpoint, and the kernel runs the command through its user-mode helper.</li>
+<li>Same destination, command execution, reached without the request-handling race at all.</li>
+</ol>
+</div>
+</div>
+<p class="small mute" style="margin-top:12px">Road 2 was fixed in a development release and is presented only to show that patch notes rarely map every path to impact.</p>
+</div></section>
+
+<style>
+.cat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px}
+.catc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:14px}
+.catc h3{font-size:16px;margin:0 0 4px}.catc .cm{font:600 11.5px "JetBrains Mono";color:var(--mute);overflow-wrap:anywhere;display:block;margin-bottom:8px}
+.catc p{margin:0 0 10px;color:var(--mute)}
+.catc .st{display:inline-block;font:700 11px Inter;border-radius:999px;padding:3px 10px}
+.st.rce{background:rgba(215,25,32,.16);color:var(--red2);border:1px solid rgba(255,70,80,.4)}
+.st.rt{background:rgba(242,179,61,.14);color:var(--warn);border:1px solid rgba(242,179,61,.4)}
+.st.leak{background:rgba(54,179,255,.14);color:var(--bl);border:1px solid rgba(54,179,255,.4)}
+@media(max-width:860px){.cat{grid-template-columns:1fr}}
+</style>
+<section id="catalog"><div class="wrap">
+<h2>The bugs hiding behind the patch notes</h2>
+<p class="lede">Beyond the two roads, the research surfaces several more remotely reachable flaws whose fix messages never mentioned a network path. Most have no CVE. They are listed here by class and by their fix commit, so defenders can check whether their distribution has backported each one, not as anything to act on offensively.</p>
+<div class="cat reveal" id="catgrid"></div>
+<p class="small mute" style="margin-top:14px">Commit hashes are upstream <em>fix</em> references for checking backports. "Remote trigger verified" means the researcher confirmed the bug can be reached over the network, not that remote code execution was demonstrated.</p>
+</div></section>
+
+<style>
+.lesson{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;margin-top:24px;align-items:start}
+.lesson .big{background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:22px}
+.lesson .big p{font-size:16px}
+.flow2{display:grid;gap:10px;margin-top:8px}
+.flow2 div{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--pu);border-radius:12px;padding:12px 14px}
+.flow2 b{display:block;font:700 14px Inter;margin-bottom:2px}.flow2 span{color:var(--mute);font-size:14px}
+@media(max-width:860px){.lesson{grid-template-columns:1fr}}
+</style>
+<section id="lesson"><div class="wrap">
+<h2>The real lesson: "remote" is missing from the patch notes</h2>
+<div class="lesson reveal">
+<div class="big">
+<p>A kernel fix message usually describes the symptom that prompted it, often a crash found by an automated local test. It has no reason to spell out that the same flaw is reachable by a remote packet, or that it could lead to code execution. So a patch that looks like a minor local cleanup can quietly close a remotely exploitable memory-corruption path, and many such bugs never get a CVE at all.</p>
+<p>That is why the version number alone does not tell the whole story. Distributions backport security fixes without always bumping the upstream version in an obvious way, so two servers reporting the same kernel version can differ in what is actually patched.</p>
+</div>
+<div>
+<div class="flow2">
+<div><b>Read the symptom, not the reach</b><span>Commit messages describe what was observed, rarely every way an attacker could reach the code.</span></div>
+<div><b>Trace the change history</b><span>The method here was to follow the code with <code>git blame</code> and audit before and after each fix.</span></div>
+<div><b>Find the remote input path</b><span>Audit reveals network-reachable paths the original report never discussed.</span></div>
+<div><b>No CVE, still exploitable</b><span>Relying only on CVE feeds and patch notes misses this whole class.</span></div>
+</div>
+</div>
+</div>
+</div></section>
+
+<style>
+.vtabs{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 18px}
+.sc{background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:22px}
+.schead{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.schead h3{font-size:clamp(20px,3vw,26px);margin:0}.schead p{margin:6px 0 0;color:var(--mute)}
+.badge{flex:none;font-size:13px;font-weight:600;border:1px solid var(--red2);color:var(--red2);border-radius:999px;padding:6px 12px}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.sgrid div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.sgrid h4{margin:0 0 6px;font:700 15px Inter}.sgrid ul{margin:0;padding-left:18px;color:var(--mute);font-size:14px}.sgrid li{margin:.25em 0}
+@media(max-width:860px){.sgrid{grid-template-columns:1fr}}
+</style>
+<section id="scenarios"><div class="wrap">
+<h2>Who is exposed</h2>
+<p class="lede">The proof of concept does not mean every Linux box is exploitable: it depends on the exact kernel, the reachable code paths and whether the race can be won. But it moves the risk from "local only" to "anything with a reachable TCP port." The systems most at risk are the ones nobody reboots.</p>
+<div class="vtabs" id="vtabs"></div>
+<div class="sc reveal" id="sc">
+<div class="schead"><div><h3 id="scT"></h3><p id="scS"></p></div><span class="badge" id="scB"></span></div>
+<div class="sgrid" id="scG"></div>
+</div>
+<p class="small fic small mute" style="margin-top:14px">Illustrative profiles. The exposure described is the general risk pattern, not a claim about any specific product.</p>
+</div></section>
+
+<style>
+.pg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:26px;counter-reset:s;align-items:start}
+.pg>div{display:flex;flex-direction:column;gap:12px}
+.pg h3{color:var(--k);border-top:4px solid var(--k);padding-top:12px;margin:0;font-size:17px}
+.pbi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px 16px 58px;position:relative;cursor:pointer;transition:border-color .3s;text-align:start;width:100%;font-weight:400;white-space:normal}
+.pbi::before{counter-increment:s;content:counter(s);position:absolute;left:16px;top:16px;width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;font:700 14px Inter;display:grid;place-items:center}
+.pbi[aria-pressed=true]{border-color:var(--ok)}.pbi[aria-pressed=true]::before{content:"✓";background:var(--ok);color:#06231b}
+.pbi b{display:block;font:800 17px "Inter Tight";margin-bottom:4px}.pbi span{color:var(--mute);font-size:15px}
+.pbi code{color:#cfcfd8}
+.prog{margin-top:16px;font-size:14px;color:var(--mute)}
+.cmds{background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:18px;font:13px/1.9 "JetBrains Mono",monospace;overflow-x:auto}
+.cmds .c{color:#7fe0c6}.cmds .x{color:var(--mute)}
+table{width:100%;border-collapse:collapse;margin-top:18px;font-size:15px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600;font-size:13px}
+@media(max-width:1000px){.pg{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<style>
+.q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;border-top:1px solid var(--line);padding:14px 0;font-size:16px}
+.q em{display:block;font-style:normal;font-weight:700;font-size:13px;color:var(--c)}
+.q .row{flex-wrap:nowrap}.q button{min-width:60px}
+.q [data-v="2"][aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:#2a1a00}
+.q [data-v="1"][aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#06231b}
+.q [data-v="0"][aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.qr{margin-top:16px;background:#0d0d10;border:1px solid var(--line);border-left:4px solid var(--red2);border-radius:12px;padding:14px 16px;color:var(--mute);min-height:60px}.qr b{color:var(--ink);display:block;font:800 16px "Inter Tight";margin-bottom:4px}.qr a{color:#8fd3ff;font-weight:600}
+@media(max-width:600px){.q{grid-template-columns:1fr}}
+</style>
+<section id="check"><div class="wrap">
+<h2>Are you exposed to this class of bug?</h2>
+<p class="lede">Five questions, about a minute. Answer for your estate as it is now, not as planned. "Not sure" counts as a no, because an attacker would find out before you do.</p>
+<div id="ql" style="margin-top:20px"></div>
+<div class="qr" id="qr" aria-live="polite"></div>
+<p class="small mute" style="margin-top:10px">A conversation starter, not a formal assessment. Your answers stay in this page.</p>
+</div></section>
+
+<section id="playbook"><div class="wrap">
+<h2>Defender playbook: before, during and after</h2>
+<p class="lede">Grouped the way the risk actually breaks down: close the exposure before it matters, watch for what you can during, and assume compromise after. Most of the leverage is on the left. Tap each step as you complete it.</p>
+<div class="pg" id="pb"></div>
+<div class="prog" id="progp"></div>
+<h3 style="margin-top:40px">Start by knowing exactly what you run</h3>
+<div class="cmds">
+<div><span class="c">cat /etc/os-release</span><span class="x">   # which distribution</span></div>
+<div><span class="c">uname -r</span><span class="x">            # the running kernel</span></div>
+<div><span class="c">ss -ltnp</span><span class="x">            # which TCP services are listening</span></div>
+</div>
+<p class="small mute" style="margin-top:8px">After updating the kernel, you must reboot to run the patched version. Restarting a service is not enough.</p>
+<h3 style="margin-top:36px">What this is like to detect</h3>
+<table class="stack">
+<thead><tr><th>Where</th><th>Possible signal</th><th>Caveat</th></tr></thead>
+<tbody>
+<tr><td>Network edge</td><td>Unusual volumes of fragmented traffic that never completes, and bursts of ICMP error replies to a controlled address range</td><td>Looks like odd traffic, not an obvious attack; easily missed</td></tr>
+<tr><td>Kernel logs</td><td>Rare warnings from the deferred-callback machinery, or unexplained instability and crashes from failed attempts</td><td>Failed tries may just look like flakiness</td></tr>
+<tr><td>Host</td><td>Unexpected root-owned files or processes appearing with no local cause</td><td>By the time this shows, execution has already happened</td></tr>
+</tbody>
+</table>
+<p class="small mute" style="margin-top:10px">This chain leaves little on disk and runs inside the kernel, so it is genuinely hard to catch in the act. Prevention, patching and reducing exposure, matters far more than detection here.</p>
+</div></section>
+
+<style>
+footer{padding:48px 0 72px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer a{color:#8fd3ff}footer ul{padding-left:18px}footer li{margin:.3em 0}
+.disc{font-size:13px;margin-top:20px}.disc b{color:var(--ink)}
+.made{font-size:14px;margin-top:22px}
+</style>
+<section id="close"><style>
+#close{background:radial-gradient(800px 420px at 80% 30%,rgba(215,25,32,.26),transparent 65%),radial-gradient(600px 360px at 15% 90%,rgba(47,191,155,.14),transparent 65%);text-align:center;padding:92px 0}
+#close h2{font-size:clamp(30px,5.4vw,52px);max-width:24ch;margin:0 auto .5em}
+#close p{margin:0 auto;font-size:18px;color:var(--mute);max-width:56ch}#close b{color:var(--ink)}
+#close .grad{background:linear-gradient(95deg,#ffb347,#ff7a45,#ff4650);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+</style><div class="wrap">
+<h2>The exploit is hard today and runs at kernel speed. <span class="grad">A kernel you already patched needs no reaction time.</span></h2>
+<p>Inventory what you run, close the exposure while difficulty is still on your side, and treat the forgotten Linux box as the one most likely to still be listening.</p>
+</div></section>
+
+<footer id="sources"><div class="wrap">
+<h3 style="color:var(--ink)">Sources</h3>
+<ul>
+<li>Hyunwoo Kim (@v4bel), <a href="https://v4bel.github.io/linux/2026/12/24/the-tcp-rce.html">THE TCP RCE: The Remote Write Missing from the Patch Notes</a> (Dec 24, 2026)</li>
+<li>Public proof of concept: <a href="https://github.com/V4bel/THE-TCP-RCE">THE-TCP-RCE repository</a></li>
+<li>KASLR side channel: <a href="https://nvd.nist.gov/vuln/detail/CVE-2019-10639">CVE-2019-10639</a>, and the 2019 USENIX Security paper <em>From IP ID to Device ID and KASLR Bypass</em></li>
+<li>The researcher's earlier work: <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-99288">NoisyTCP (CVE-2026-99288)</a></li>
+<li>Upstream fixes to verify against your distribution: commits <code>c92e8c02fe66</code>, <code>76f0dcbb5ae1a7</code>, <code>729235554d80</code>, <code>e8c526f2bdf18</code>, <code>9f3616991233</code>, <code>47dcc20a39d0</code></li>
+</ul>
+<p class="mute" style="margin:18px 0 6px">Related explainers by Cybersecurity Compass</p>
+<ul>
+<li><a href="https://cybersecuritycompass.github.io/nemesiis/">Anatomy of a NemesIIS attack using ARTEX</a></li>
+<li><a href="https://cybersecuritycompass.github.io/cyberstrikeai/">Anatomy of a CyberStrikeAI attack on a financial institution</a></li>
+<li><a href="https://cybersecuritycompass.github.io/artexanatomy/">DIVD-2026-00014: anatomy of an agentic intrusion using ARTEX</a></li>
+</ul>
+<p class="disc"><b>For educational purposes only.</b> This page is a conceptual teaching aid for security, risk and DFIR teams. It deliberately omits exploit code, offsets, payloads and step-by-step mechanics; where it differs from the original research, the original prevails. Nothing here is meant to help anyone attack a system.</p>
+<p class="made"><span>Made by</span> <a href="https://www.linkedin.com/in/jpcastro/" target="_blank" rel="noopener">Juan Pablo Castro ↗</a> · in the spirit of the <a href="https://cybersecuritycompass.github.io/">Cybersecurity Compass</a></p>
+</div></footer>
+
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const $=s=>document.querySelector(s);
+
+/* ---------- hero ---------- */
+const CAT={locate:['Locate','#36b3ff'],corrupt:['Corrupt','#ff4650'],groom:['Groom','#c77dff'],exec:['Execute','#ff9a45'],root:['Root','#f2b33d']};
+const CK=Object.keys(CAT);
+const seq=[
+ ['h0','locate','Attacker','Reaches one ordinary TCP port over the network','No account, no special socket, no netfilter rule. A plain listener is enough.','connect → target TCP port'],
+ ['w0','locate'],
+ ['h1','locate','Side channel','Sends patterned traffic and reads tiny layout hints the kernel stamps on replies','KASLR hides where the kernel sits; these hints start to give it away.','observe reply identifiers'],
+ ['w1','locate'],
+ ['h2','locate','Side channel','Narrows many candidate layouts down to one','Later links must aim at real kernel addresses. Now they can.','kernel location recovered'],
+ ['w2','corrupt'],
+ ['h3','corrupt','Race condition','Makes two CPUs handle the same connection step at once','A timing collision is the opening; most attempts simply fail.','two CPUs collide on one request'],
+ ['w3','corrupt'],
+ ['h4','corrupt','Use-after-free','Leaves the kernel holding a pointer to memory it already freed','A dangling pointer is the foothold for everything that follows.','dangling pointer created'],
+ ['w4','groom'],
+ ['h5','groom','Heap grooming','Uses ordinary operations to refill the freed slot','This is how "freed memory" becomes "memory the attacker controls".','freed slot reclaimed'],
+ ['w5','groom'],
+ ['h6','groom','Heap grooming','Places a controlled object where the stale pointer still points','The kernel will now treat attacker data as a trusted object.','controlled object in place'],
+ ['w6','exec'],
+ ['h7','exec','Deferred action','A routine kernel housekeeping step runs the attacker-influenced data','The work runs in kernel context, combined with the layout from link 1.','deferred callback hijacked'],
+ ['h8','root','Result','Performs a privileged operation, shown by a root-owned file','Code already runs as the kernel, so there is no separate privilege step.','/pwn created, owned by root'],
+ ['w7','root'],
+ ['h0','root']
+];
+$('#aseg').innerHTML=CK.map(k=>`<div data-k="${k}"><i style="background:${CAT[k][1]}22"></i>${CAT[k][0]}</div>`).join('');
+const NSTEPS=seq.filter(x=>x[2]).length;let hi=0,hn=0;const logEl=$('#alog');
+function panel(st){const [id,c,role,doing,why,log]=st,col=CAT[c][1],ao=$('#aout');ao.style.setProperty('--c',col);
+ $('#aph').textContent=CAT[c][0];$('#arole').textContent=role;$('#astep').textContent=`${++hn} / ${NSTEPS}`;
+ $('#ado').textContent=doing;$('#awhy').textContent=why;
+ const ci=CK.indexOf(c);[...document.querySelectorAll('#aseg div')].forEach((d,i)=>{d.classList.toggle('on',i===ci);d.firstChild.style.background=i<=ci?CAT[CK[i]][1]:CAT[CK[i]][1]+'22'});
+ if(log){const line=document.createElement('div');line.innerHTML=`<b style="color:${col}">[${CAT[c][0].toLowerCase()}]</b> `;line.append(log);logEl.append(line);while(logEl.children.length>4)logEl.firstChild.remove()}}
+function heroStep(){
+ if(hi>=seq.length){document.querySelectorAll('#hero .lit').forEach(e=>e.classList.remove('lit','cur'));hi=0;hn=0;logEl.innerHTML='';return setTimeout(heroStep,900)}
+ const st=seq[hi++],el=$('#'+st[0]);if(el){el.style.setProperty('--c',CAT[st[1]][1]);el.classList.add('lit')}
+ document.querySelectorAll('#hero .cur').forEach(e=>e.classList.remove('cur'));
+ if(st[2]){el.classList.add('cur');panel(st)}
+ setTimeout(heroStep,hi>=seq.length?4200:st[2]?2200:480);
+}
+{const dg=$('#dots'),NS='http://www.w3.org/2000/svg';
+ const W=[...document.querySelectorAll('#hero path.wire')].map(p=>{const len=p.getTotalLength(),n=Math.max(1,Math.round(len/70));
+  const ds=Array.from({length:n},()=>{const c=document.createElementNS(NS,'circle');c.setAttribute('r',4.5);c.style.opacity=0;dg.appendChild(c);return c});return {p,len,ds}});
+ if(!RM){const tick=t=>{for(const w of W){const on=w.p.classList.contains('lit');const col=getComputedStyle(w.p).getPropertyValue('--c').trim()||'#ff4650';
+   w.ds.forEach((c,k)=>{if(!on){c.style.opacity=0;return}const f=((t/1000*80)/w.len+k/w.ds.length)%1,pt=w.p.getPointAtLength(f*w.len);
+    c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y);c.setAttribute('fill',col);c.style.opacity=Math.min(1,Math.min(f,1-f)*8)})}
+  requestAnimationFrame(tick)};requestAnimationFrame(tick)}}
+if(RM){seq.forEach(st=>{const el=$('#'+st[0]);if(el){el.style.setProperty('--c',CAT[st[1]][1]);el.classList.add('lit')}});hn=0;panel(seq.find(x=>x[0]=='h4'))}else heroStep();
+
+/* ---------- four links stepper ---------- */
+const svgL={
+ locate:`<svg viewBox="0 0 400 150" role="img" aria-label="Attacker sends patterned packets to the kernel and reads layout hints from the replies"><rect x="12" y="52" width="86" height="46" rx="10" fill="#1d1d23" stroke="#36b3ff" stroke-width="1.5"/><text x="55" y="80" text-anchor="middle" style="font:600 12px Inter;fill:#cfcfd8">attacker</text><rect x="302" y="40" width="86" height="70" rx="10" fill="#1d1d23" stroke="#3a3a44" stroke-width="1.5"/><text x="345" y="72" text-anchor="middle" style="font:600 12px Inter;fill:#cfcfd8">kernel</text><text x="345" y="90" text-anchor="middle" style="font:500 10px Inter;fill:#7d7d88">(location hidden)</text><path d="M100 68 H300" fill="none" stroke="#36b3ff" stroke-width="2" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="0" to="-20" dur="1s" repeatCount="indefinite"/></path><text x="200" y="58" text-anchor="middle" style="font:600 11px Inter;fill:#8fd3ff">patterned packets</text><path d="M300 92 H100" fill="none" stroke="#f2b33d" stroke-width="2" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="0" to="20" dur="1s" repeatCount="indefinite"/></path><text x="200" y="112" text-anchor="middle" style="font:600 11px Inter;fill:#f2d58a">replies leak faint hints</text></svg>`,
+ corrupt:`<svg viewBox="0 0 400 150" role="img" aria-label="Two CPUs collide on one object, leaving a freed object still pointed to"><rect x="30" y="20" width="110" height="40" rx="9" fill="#1d1d23" stroke="#ff4650" stroke-width="1.5"/><text x="85" y="44" text-anchor="middle" style="font:600 12px Inter;fill:#cfcfd8">CPU A</text><rect x="260" y="20" width="110" height="40" rx="9" fill="#1d1d23" stroke="#ff4650" stroke-width="1.5"/><text x="315" y="44" text-anchor="middle" style="font:600 12px Inter;fill:#cfcfd8">CPU B</text><path d="M85 60 V96 H176" fill="none" stroke="#ff4650" stroke-width="2"/><path d="M315 60 V96 H224" fill="none" stroke="#3a3a44" stroke-width="2" stroke-dasharray="4 4"/><rect x="176" y="86" width="48" height="36" rx="7" fill="#241620" stroke="#c77dff" stroke-width="2"/><text x="200" y="108" text-anchor="middle" style="font:600 10px Inter;fill:#e4c9ff">object</text><text x="200" y="140" text-anchor="middle" style="font:600 11px Inter;fill:#ff7a80">one still points at freed memory</text></svg>`,
+ groom:`<svg viewBox="0 0 400 150" role="img" aria-label="A controlled object is placed into the freed slot"><rect x="150" y="30" width="100" height="44" rx="9" fill="#141418" stroke="#3a3a44" stroke-width="1.5" stroke-dasharray="5 4"/><text x="200" y="50" text-anchor="middle" style="font:600 11px Inter;fill:#7d7d88">freed slot</text><text x="200" y="66" text-anchor="middle" style="font:500 10px Inter;fill:#7d7d88">(empty)</text><rect x="150" y="96" width="100" height="40" rx="9" fill="#241620" stroke="#c77dff" stroke-width="2"/><text x="200" y="121" text-anchor="middle" style="font:600 11px Inter;fill:#e4c9ff">controlled object</text><path d="M200 96 V80" fill="none" stroke="#c77dff" stroke-width="2"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="1s" repeatCount="indefinite"/></path><path d="M194 84 l6 -8 l6 8 z" fill="#c77dff"/><text x="330" y="60" text-anchor="middle" style="font:600 10px Inter;fill:#a7a7b3">stale pointer</text><text x="330" y="74" text-anchor="middle" style="font:600 10px Inter;fill:#a7a7b3">now trusts it</text></svg>`,
+ exec:`<svg viewBox="0 0 400 150" role="img" aria-label="A deferred kernel action runs the controlled object and performs a root operation"><rect x="20" y="52" width="120" height="46" rx="10" fill="#241620" stroke="#c77dff" stroke-width="1.5"/><text x="80" y="80" text-anchor="middle" style="font:600 11px Inter;fill:#e4c9ff">controlled object</text><rect x="160" y="52" width="104" height="46" rx="10" fill="#1d1d23" stroke="#ff9a45" stroke-width="1.5"/><text x="212" y="74" text-anchor="middle" style="font:600 11px Inter;fill:#ffd0a3">deferred</text><text x="212" y="90" text-anchor="middle" style="font:600 11px Inter;fill:#ffd0a3">kernel action</text><rect x="288" y="52" width="92" height="46" rx="10" fill="#2a1410" stroke="#f2b33d" stroke-width="1.8"/><text x="334" y="80" text-anchor="middle" style="font:800 13px Inter;fill:#ffdf9e">root</text><path d="M140 75 H158" stroke="#ff9a45" stroke-width="2"/><path d="M152 71 l8 4 l-8 4 z" fill="#ff9a45"/><path d="M264 75 H286" stroke="#f2b33d" stroke-width="2"/><path d="M280 71 l8 4 l-8 4 z" fill="#f2b33d"/></svg>`
+};
+const P=[
+ {k:'locate',n:'Locate',s:'Beat KASLR',h:'Find where the kernel lives in memory',
+  need:'The ability to send ordinary packets and watch the replies. No code runs on the target yet.',
+  see:'Patterned probing and bursts of reply traffic to a range the attacker controls.',
+  why:'Modern kernels randomize their own address on every boot. Without recovering that, every later link would be aiming blind.'},
+ {k:'corrupt',n:'Corrupt',s:'Win the race',h:'Leave the kernel using memory it already freed',
+  need:'Two connection events arriving at nearly the same instant on different CPUs.',
+  see:'Rarely anything clean; failed attempts tend to show up as instability or crashes.',
+  why:'A use-after-free is the foothold. It is what lets a later link put attacker-chosen data where the kernel still trusts it.'},
+ {k:'groom',n:'Groom',s:'Refill the slot',h:'Steer a controlled object into the freed space',
+  need:'Ordinary network operations that make the kernel allocate similar-sized objects.',
+  see:'Little. This stage is designed to look like normal traffic.',
+  why:'This is the turn from "freed memory" into "memory I control", the bridge between the bug and real impact.'},
+ {k:'exec',n:'Execute',s:'Run as root',h:'Hijack a routine deferred kernel action',
+  need:'The groomed object, plus the kernel location recovered back in link one.',
+  see:'A root-owned artifact appearing, or warnings from the kernel\'s callback machinery.',
+  why:'The work runs in kernel context, so the attacker is already root. There is no separate privilege-escalation step to add.'}
+];
+let pi=0,pt=null,playing=!RM;
+$('#phases').innerHTML=P.map((p,i)=>`<button data-i="${i}">${i+1}. ${p.n}<small>${p.s}</small></button>`).join('');
+function showP(i){pi=(i+P.length)%P.length;const p=P[pi],col=CAT[p.k][1];
+ [...document.querySelectorAll('#phases button')].forEach((b,j)=>b.classList.toggle('on',j===pi));
+ $('#part').innerHTML=svgL[p.k];
+ $('#pinfo').style.setProperty('--c',col);
+ $('#pinfo').innerHTML=`<span class="lab">Link ${pi+1} · ${p.n}</span><h3>${p.h}</h3><div class="pgrid"><div><b>What it needs</b><span>${p.need}</span></div><div class="see"><b>What a defender might see</b><span>${p.see}</span></div><div class="why"><b>Why the chain needs it</b><span>${p.why}</span></div></div>`;
+ const f=$('#pfill');f.style.transition='none';f.style.width='0';f.style.background=col;
+ if(playing){f.offsetWidth;f.style.transition='width 6s linear';f.style.width='100%';clearTimeout(pt);pt=setTimeout(()=>showP(pi+1),6000)}
+}
+$('#phases').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setPlayP(false);showP(+b.dataset.i)}});
+$('#pprev').onclick=()=>{setPlayP(false);showP(pi-1)};$('#pnext').onclick=()=>{setPlayP(false);showP(pi+1)};
+function setPlayP(v){playing=v;const pp=$('#pplay');pp.textContent=v?'Pause':'Play';pp.classList.toggle('on',v);clearTimeout(pt);if(v)showP(pi)}
+$('#pplay').onclick=()=>setPlayP(!playing);
+showP(0);
+
+/* ---------- race ---------- */
+let rT=[];
+function race(){rT.forEach(clearTimeout);rT=[];const steps=[...document.querySelectorAll('#race .step')];steps.forEach(s=>s.classList.remove('on'));
+ const obj=$('#obj'),pA=$('#pA'),pB=$('#pB'),freed=$('#freed');
+ obj.style.opacity=1;obj.querySelector('rect').setAttribute('stroke','#c77dff');pA.setAttribute('stroke','#3a3a44');pA.setAttribute('opacity','.35');pB.setAttribute('stroke','#3a3a44');pB.setAttribute('opacity','.35');freed.style.opacity=0;
+ const acts=[
+  ()=>{steps[0].classList.add('on');pA.setAttribute('stroke','#36b3ff');pA.setAttribute('opacity','1');pB.setAttribute('stroke','#36b3ff');pB.setAttribute('opacity','1')},
+  ()=>{steps[0].classList.remove('on');steps[1].classList.add('on');pB.setAttribute('stroke','#ff4650')},
+  ()=>{steps[1].classList.remove('on');steps[2].classList.add('on');obj.querySelector('rect').setAttribute('stroke','#5b636d');obj.style.opacity=.3;pB.setAttribute('opacity','.2');freed.style.opacity=1},
+  ()=>{steps[2].classList.remove('on');steps[3].classList.add('on');pA.setAttribute('stroke','#ff4650')}
+ ];
+ if(RM){acts.forEach(a=>a());steps.forEach(s=>s.classList.add('on'));return}
+ acts.forEach((a,i)=>rT.push(setTimeout(a,400+i*1300)));
+}
+$('#rreplay').onclick=race;
+
+/* ---------- kaslr narrowing ---------- */
+const KN=48;let kT=[],kgo=true;
+$('#kgrid').innerHTML=Array.from({length:KN},()=>'<div class="kc cand"></div>').join('');
+const KMSG=[
+ ['Wave one','Send a first round of patterned packets and record the identifier on each reply. Every square is a candidate layout still in play.'],
+ ['Collisions appear','Some candidates would have produced reply patterns that clash with what came back. Those are ruled out.'],
+ ['Wave two','A second round, 450 seconds later, is compared against the first. Only candidates consistent across both waves survive.'],
+ ['One remains','The set has narrowed to a single layout. The attacker now knows where the kernel sits, with nothing written to the target.']
+];
+function kaslr(){kT.forEach(clearTimeout);kT=[];const cells=[...document.querySelectorAll('#kgrid .kc')];
+ cells.forEach(c=>{c.className='kc cand'});$('#kn').textContent=KN;
+ const seqN=[KN,30,12,1];
+ const phase=(p)=>{$('#kcap').innerHTML=`<b>${KMSG[p][0]}</b>${KMSG[p][1]}`;
+  if(p===3){cells.forEach((c,i)=>c.className='kc '+(i===7?'hit':'gone'));$('#kn').textContent=1;return}
+  let keep=seqN[p];let idx=cells.map((_,i)=>i).filter(i=>!cells[i].classList.contains('gone'));
+  // reduce to keep
+  const survivors=new Set();survivors.add(7);while(survivors.size<keep)survivors.add(idx[Math.floor(Math.random()*idx.length)]);
+  cells.forEach((c,i)=>{if(survivors.has(i)){c.className='kc cand'}else{c.className='kc gone'}});
+  $('#kn').textContent=keep;
+ };
+ if(RM){phase(3);return}
+ KMSG.forEach((_,p)=>kT.push(setTimeout(()=>phase(p),300+p*1600)));
+}
+$('#kgo').onclick=kaslr;
+
+/* ---------- catalog ---------- */
+const CATS=[
+ {t:'Request-socket ownership race',c:'fix: c92e8c02fe66',st:'rce',sl:'Used in PoC',p:'The connection-handling race at the heart of the public chain: two children briefly share one option object, leaving a dangling pointer.'},
+ {t:'Out-of-order queue stale pointer',c:'fix: 76f0dcbb5ae1a7',st:'rce',sl:'Second road',p:'A cached pointer to a freed packet in the out-of-order queue, the basis of the independent command-execution path. Fixed in a dev release.'},
+ {t:'TCP-MD5 listener reference bug',c:'fix: 729235554d80',st:'rt',sl:'Remote trigger verified',p:'A failed MD5 check can decrement the wrong reference count, freeing a listener socket early even when no MD5 key is set.'},
+ {t:'Request-timer option bug',c:'fix: e8c526f2bdf18',st:'rt',sl:'Remote trigger verified',p:'A retransmission racing the final ACK can leave a timer using an option pointer after it has been freed.'},
+ {t:'CIPSO option over-read',c:'fix: 9f3616991233',st:'leak',sl:'Leak only · needs Smack LSM',p:'A mis-scanned option length can read past the object and leak a kernel address, usable to recover the layout. Needs the Smack security module.'},
+ {t:'Reply-cork reentry write',c:'fix: 47dcc20a39d0',st:'rt',sl:'Remote trigger verified',p:'Reply processing on a shared per-CPU socket can be re-entered, leading to a write into memory that is being freed.'}
+];
+$('#catgrid').innerHTML=CATS.map(x=>`<div class="catc"><h3>${x.t}</h3><span class="cm">${x.c}</span><p>${x.p}</p><span class="st ${x.st}">${x.sl}</span></div>`).join('');
+
+/* ---------- scenarios ---------- */
+const SC=[
+ {v:'Public web server',t:'Internet-facing Linux web server',s:'A server exposing a plain TCP port such as 80 or 443, patched on a regular cadence.',b:'Best case',
+  g:[['Why exposed',['Its listening port is the exact surface the chain needs','Reachable by anyone on the internet','No credentials or user interaction required']],['If the chain lands',['Code running as the kernel, i.e. full root','Keys, data and credentials on the box are exposed','A foothold to pivot deeper into the network']],['What helps most',['Patch promptly and reboot into the fixed kernel','Confirm your distribution backported the fixes','These servers are usually the ones that do get patched']]]},
+ {v:'Internal router',t:'Long-lived internal router or gateway',s:'A Linux-based router that has run for years and is rarely rebooted or updated.',b:'Highest risk',
+  g:[['Why exposed',['Runs an old kernel that may never have been patched','Reachable from inside the network, and sometimes beyond','"If it works, don\'t touch it" keeps it unpatched']],['If the chain lands',['Root on a device that sees much of your traffic','A quiet pivot point between network segments','Hard to notice, rarely monitored at the host level']],['What helps most',['Identify the exact kernel and check it against the fixes','Plan a patch-and-reboot window, however inconvenient','Segment and limit what can reach its management port']]]},
+ {v:'Appliance / IoT',t:'Network appliance or embedded device',s:'A vendor appliance or embedded Linux device whose firmware you do not build yourself.',b:'Vendor-dependent',
+  g:[['Why exposed',['Firmware may lag far behind upstream kernel fixes','You often cannot patch the kernel directly','Many expose management or service ports by default']],['If the chain lands',['Root on a device you cannot easily inspect','Persistence that survives because firmware rarely changes','A trusted device turned into an attacker foothold']],['What helps most',['Ask the vendor whether the fixes are in the firmware','Apply vendor security updates as they ship','Restrict reachable ports to management networks or VPNs']]]},
+ {v:'Unsupported box',t:'Out-of-support system',s:'A Linux or Android-derived system past end-of-life, receiving no standard servicing.',b:'No clean fix',
+  g:[['Why exposed',['No security updates are being produced for it','The version number cannot be trusted to reflect fixes','Often forgotten and left reachable']],['If the chain lands',['Root, with no patch available to close the door','Long-lived exposure until the system is replaced','A standing liability on the network']],['What helps most',['Isolate it: limit exposure to internal networks or a VPN','Treat isolation as a stopgap, not a fix','Plan the upgrade or replacement to a supported system']]]}
+];
+$('#vtabs').innerHTML=SC.map((x,i)=>`<button data-i="${i}">${x.v}</button>`).join('');
+function showSc(i){const x=SC[i];[...document.querySelectorAll('#vtabs button')].forEach((b,j)=>b.classList.toggle('on',j===i));
+ $('#scT').textContent=x.t;$('#scS').textContent=x.s;$('#scB').textContent=x.b;
+ $('#scG').innerHTML=x.g.map(([h,l])=>`<div><h4>${h}</h4><ul>${l.map(y=>`<li>${y}</li>`).join('')}</ul></div>`).join('');}
+$('#vtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showSc(+b.dataset.i)});
+showSc(0);
+
+/* ---------- playbook (grouped: CROC / SOC / Resilience) ---------- */
+const PG=[
+ {h:'Before · exposure (CROC)',k:'--ok',items:[
+  ['Inventory your kernels','Identify the exact distribution and kernel version on every reachable Linux system, servers, routers, appliances and forgotten boxes alike.'],
+  ['Map what is listening','Use <code>ss -ltnp</code> to see which TCP services are exposed, and to whom. Each listening port is attack surface.'],
+  ['Check for the backported fixes','The version number alone is not enough. Confirm your distribution has backported the relevant upstream commits.'],
+  ['Patch, then reboot','Install the kernel update and reboot into it. A service restart does not load the patched kernel.'],
+  ['Reduce exposure','Limit listening services to internal networks or a VPN where you can. It lowers risk but does not replace patching.']
+ ]},
+ {h:'During · detection (SOC)',k:'--bl',items:[
+  ['Watch for tempo and anomaly','Detection is hard here. Favor anomalies: odd incomplete-fragment traffic, bursts of ICMP replies, rare kernel-callback warnings.'],
+  ['Treat one closed alert as a start','This surface has many roads to the same place. A blocked attempt can be followed by a different one.']
+ ]},
+ {h:'After · resilience',k:'--or',items:[
+  ['Rebuild, do not clean','Root is full kernel control. For a box you believe was hit, rebuild from known-good rather than trying to disinfect it.'],
+  ['Rotate what the box held','Keys, credentials and secrets on a rooted host are compromised. Rotate them before it returns to service.'],
+  ['Replace the unpatchable','Out-of-support systems get no fix. Plan their upgrade or replacement, and isolate them until then.']
+ ]}
+];
+$('#pb').innerHTML=PG.map(g=>`<div style="--k:var(${g.k})"><h3>${g.h}</h3>${g.items.map(it=>`<button class="pbi" data-t="${it[0]}" aria-pressed="false"><b>${it[0]}</b><span>${it[1]}</span></button>`).join('')}</div>`).join('');
+const PBB=[...document.querySelectorAll('#pb .pbi')];
+function prog(){$('#progp').textContent=`${PBB.filter(e=>e.getAttribute('aria-pressed')=='true').length} of ${PBB.length} steps marked done (saved in this browser only)`}
+let pbdone=new Set();try{pbdone=new Set(JSON.parse(localStorage.getItem('tcprce-pb2')||'[]'))}catch(e){}
+PBB.forEach((b,i)=>{if(pbdone.has(i))b.setAttribute('aria-pressed','true');
+ b.onclick=()=>{const on=b.getAttribute('aria-pressed')!='true';b.setAttribute('aria-pressed',on);on?pbdone.add(i):pbdone.delete(i);try{localStorage.setItem('tcprce-pb2',JSON.stringify([...pbdone]))}catch(e){}prog()}});
+prog();
+
+/* ---------- self-check ---------- */
+const QS=[
+ ['Before · CROC','Do you know the exact kernel version on every internet-reachable Linux system, appliances and routers included?','Inventory your kernels'],
+ ['Before · CROC','Have you confirmed your distribution backported these specific fixes, rather than matching a version number?','Check for the backported fixes'],
+ ['Before · CROC','Can you reboot your long-lived boxes, such as internal routers, into a patched kernel this quarter?','Patch, then reboot'],
+ ['Before · CROC','Are your exposed TCP services limited to the networks that genuinely need them?','Reduce exposure'],
+ ['After · resilience','If an internet-facing Linux box were rooted, could you rebuild it clean and rotate what it held, rather than cleaning it?','Rebuild, do not clean']
+];
+const qa=[null,null,null,null,null];
+$('#ql').innerHTML=QS.map(([t,q],i)=>`<div class="q" style="--c:var(--ok)"><div><em>${t}</em>${q}</div><div class="row" data-i="${i}" role="group"><button data-v="1">Yes</button><button data-v="0">No</button><button data-v="2">Not sure</button></div></div>`).join('');
+function quiz(){[...document.querySelectorAll('#ql .q')].forEach((qd,i)=>qd.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',qa[i]==+b.dataset.v)));
+ const n=qa.filter(v=>v!==null).length,gaps=QS.filter((_,i)=>qa[i]===0||qa[i]===2);
+ $('#qr').innerHTML=n<5?`<b>${n} of 5 answered</b>Answer all five to see where to start.`:gaps.length?`<b>${5-gaps.length} of 5 look covered — start here</b><a href="#playbook" data-go="${gaps[0][2]}">${gaps[0][2]}</a>${gaps.length>1?`<ul style="margin:6px 0 0;padding-left:18px">${gaps.slice(1).map(g=>`<li><a href="#playbook" data-go="${g[2]}">${g[2]}</a></li>`).join('')}</ul>`:''}`:'<b>5 of 5 covered</b>Good posture for this class. Now prove it: rehearse a patch-and-reboot on one long-lived box and time how long it really takes.';}
+$('#ql').onclick=e=>{const b=e.target.closest('button');if(b){qa[+b.parentElement.dataset.i]=+b.dataset.v;quiz()}};
+$('#qr').onclick=e=>{const a=e.target.closest('[data-go]');if(!a)return;e.preventDefault();const b=PBB.find(x=>x.dataset.t==a.dataset.go);if(b){b.scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});b.focus({preventScroll:true})}};
+quiz();
+
+/* ---------- scroll reveal ---------- */
+const once=new WeakSet();
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const t=e.target;t.classList.add('in');if(once.has(t))return;once.add(t);
+ if(t.querySelector('#rsvg'))race();
+ if(t.querySelector('#kgrid'))kaslr();
+}),{threshold:.2});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+}
+</script>
+<script>
+{
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const G=[
+ {t:'Impact if it lands',v:.96,r:'Critical',re:['Unauthenticated, zero user interaction','The payload runs in the kernel, so it is already root','Full host compromise, plus a pivot into the network']},
+ {t:'Ease to exploit today',v:.34,r:'Hard, conditional',re:['It is a race, so probabilistic, not a single shot','Needs a multi-core target and the timing to win it','The public PoC is tuned to one old kernel; porting is real work','The KASLR leak needs attacker network position and minutes of setup']},
+ {t:'Internet exposure',v:.5,r:'Wide surface, narrow subset',re:['In theory, almost any reachable Linux TCP port','Really exploitable: old or unpatched, multi-core, race winnable','The real danger: internal routers, appliances and end-of-life boxes nobody reboots']}
+];
+const OK='#2fbf9b',WARN='#f2b33d',RED='#ff4650',cx=100,cy=102,r=78;
+const zc=v=>v<.4?OK:v<.7?WARN:RED;
+const pt=(v,rr)=>{const a=(180-v*180)*Math.PI/180;return[cx+rr*Math.cos(a),cy-rr*Math.sin(a)]};
+const arc=(a,b,col)=>{const[x1,y1]=pt(a,r),[x2,y2]=pt(b,r);return`<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${col}" stroke-width="13"/>`};
+const box=document.getElementById('gauges');
+if(box){
+ box.innerHTML=G.map((g,i)=>{const p0=pt(0,r-12);return`<div class="gcard"><svg viewBox="0 0 200 128" role="img" aria-label="${g.t}: ${g.r}">${arc(0,.4,OK)}${arc(.4,.7,WARN)}${arc(.7,1,RED)}<text x="16" y="122" style="font:600 11px Inter;fill:#7d7d88">low</text><text x="184" y="122" text-anchor="end" style="font:600 11px Inter;fill:#7d7d88">high</text><line id="ndl${i}" x1="${cx}" y1="${cy}" x2="${p0[0].toFixed(1)}" y2="${p0[1].toFixed(1)}" stroke="#f4f4f6" stroke-width="3.5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="7" fill="#f4f4f6"/></svg><h3>${g.t}</h3><div class="grate" style="color:${zc(g.v)}">${g.r}</div><ul>${g.re.map(x=>`<li>${x}</li>`).join('')}</ul></div>`}).join('');
+ const setN=(i,v)=>{const[x,y]=pt(v,r-12),l=document.getElementById('ndl'+i);if(l){l.setAttribute('x2',x.toFixed(1));l.setAttribute('y2',y.toFixed(1))}};
+ const anim=()=>{const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/1000),e=1-Math.pow(1-k,3);G.forEach((g,i)=>setN(i,g.v*e));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
+ if(RM){G.forEach((g,i)=>setN(i,g.v))}
+ else{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.disconnect();anim()}}),{threshold:.3});io.observe(box)}
+}
+}
+</script>
+</body>
+</html>
